@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo Website - Tích hợp Widget Chat</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      background: #f8fafc;
+      color: #1e293b;
+    }
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header strong { font-size: 18px; color: #03a84e; }
+    header a { color: #03a84e; text-decoration: none; font-weight: 600; font-size: 14px; }
+    main { max-width: 900px; margin: 48px auto; padding: 0 20px; }
+    .hero {
+      background: #fff;
+      padding: 40px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+    }
+    .hero h1 { margin-top: 0; font-size: 28px; }
+    .hero p { color: #475569; line-height: 1.7; }
+    .code-box {
+      background: #0f172a;
+      color: #6ee7b7;
+      padding: 14px 18px;
+      border-radius: 10px;
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      margin-top: 16px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>🛍️ MyShop Demo</strong>
+    <a href="/admin.html" target="_blank">Mở trang Admin để trả lời tin nhắn →</a>
+  </header>
+  <main>
+    <div class="hero">
+      <h1>Website Demo tích hợp Live Chat</h1>
+      <p>
+        Đây là một trang web giả lập phía khách hàng. Ở góc dưới bên phải màn hình, bạn sẽ thấy nút chat hỗ trợ trực tuyến.
+      </p>
+      <p>
+        Hãy bấm vào nút chat, gửi thử một tin nhắn hoặc chọn câu hỏi gợi ý, sau đó mở <a href="/admin.html" target="_blank">trang Admin</a> (tài khoản <code>admin</code> / <code>admin123</code>) để xem tin nhắn đến và phản hồi real-time!
+      </p>
+      <div class="code-box">&lt;script src="http://localhost:3000/widget.js"&gt;&lt;/script&gt;</div>
+    </div>
+  </main>
+
+  <!-- Nhúng Widget Chat -->
+  <script src="/widget.js"></script>
+</body>
+</html>

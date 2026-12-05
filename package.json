@@ -1,0 +1,14 @@
+{
+  "name": "samplechat",
+  "version": "1.0.0",
+  "description": "Real-time live chat software with admin dashboard and embeddable tawk.to-style widget",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#03a84e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Chat Admin" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <title>SampleChat Admin - Quản lý tin nhắn Real-time</title>
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <!-- Login Screen -->
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">💬 SampleChat</div>
+      <h2>Đăng nhập Quản trị viên</h2>
+      <p class="login-sub">Quản lý tất cả tin nhắn khách hàng theo thời gian thực</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginUser">Tài khoản</label>
+          <input type="text" id="loginUser" value="admin" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="loginPass">Mật khẩu</label>
+          <input type="password" id="loginPass" value="admin123" required autocomplete="current-password" />
+        </div>
+        <div id="loginError" class="error-msg" style="display:none;"></div>
+        <button type="submit" class="btn-primary full-width">Đăng nhập</button>
+      </form>
+      <div class="login-hint">Mặc định: <code>admin</code> / <code>admin123</code></div>
+    </div>
+  </div>
+
+  <!-- Dashboard App -->
+  <div id="appShell" class="app-shell" style="display:none;">
+    <!-- Left Nav Rail -->
+    <aside class="nav-rail">
+      <div class="nav-brand" title="SampleChat">💬</div>
+      <nav class="nav-items">
+        <button class="nav-btn active" data-tab="inbox" title="Hộp thư">
+          <span>📥</span>
+          <small>Hộp thư</small>
+          <span id="totalUnreadBadge" class="nav-badge" style="display:none;">0</span>
+        </button>
+        <button class="nav-btn" data-tab="settings" title="Cài đặt Widget">
+          <span>⚙️</span>
+          <small>Widget</small>
+        </button>
+      </nav>
+      <div class="nav-bottom">
+        <button id="notifyToggleBtn" class="nav-btn" title="Bật/Tắt thông báo tin nhắn mới">
+          <span id="notifyIcon">🔔</span>
+          <small id="notifyLabel">Thông báo</small>
+        </button>
+        <a href="/demo.html" target="_blank" class="nav-btn" title="Mở trang Demo">
+          <span>🌐</span>
+          <small>Demo</small>
+        </a>
+        <button id="logoutBtn" class="nav-btn" title="Đăng xuất">
+          <span>🚪</span>
+          <small>Thoát</small>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Inbox Tab -->
+    <main id="tabInbox" class="inbox-layout">
+      <!-- Conversation List -->
+      <section class="conv-sidebar">
+        <div class="conv-sidebar-header">
+          <h3>Cuộc trò chuyện</h3>
+          <span id="agentDisplay" class="agent-pill">Admin</span>
+        </div>
+        <div class="conv-search">
+          <input type="text" id="searchInput" placeholder="Tìm tên, email, nội dung..." />
+        </div>
+        <div class="conv-filters">
+          <button class="filter-btn active" data-status="all">Tất cả</button>
+          <button class="filter-btn" data-status="open">Đang mở</button>
+          <button class="filter-btn" data-status="closed">Đã đóng</button>
+        </div>
+        <div id="convList" class="conv-list"></div>
+      </section>
+
+      <!-- Active Chat -->
+      <section class="chat-main">
+        <div id="chatEmpty" class="chat-empty">
+          <div class="empty-icon">💬</div>
+          <h3>Chọn một cuộc trò chuyện</h3>
+          <p>Tin nhắn mới từ khách hàng trên website sẽ hiển thị ngay lập tức tại đây.</p>
+        </div>
+
+        <div id="chatActive" class="chat-active" style="display:none;">
+          <header class="chat-header">
+            <div class="chat-header-info">
+              <button id="mobileBackBtn" class="mobile-icon-btn" title="Quay lại danh sách">←</button>
+              <div class="chat-avatar" id="activeAvatar">K</div>
+              <div>
+                <div class="chat-title-row">
+                  <strong id="activeVisitorName">Khách</strong>
+                  <span id="activeOnlineTag" class="status-tag offline">Offline</span>
+                </div>
+                <div id="activePageUrl" class="chat-page-url"></div>
+              </div>
+            </div>
+            <div class="chat-header-actions">
+              <button id="mobileInfoBtn" class="mobile-icon-btn" title="Thông tin khách">ℹ️</button>
+              <button id="toggleStatusBtn" class="btn-outline">Đóng chat</button>
+              <button id="deleteConvBtn" class="btn-danger-outline">Xoá</button>
+            </div>
+          </header>
+
+          <div id="messageList" class="message-list"></div>
+          <div id="visitorTypingBar" class="typing-bar" style="display:none;">Khách đang nhập tin nhắn...</div>
+
+          <div class="canned-bar">
+            <button class="canned-chip" data-text="Xin chào! Tôi có thể hỗ trợ gì cho bạn ạ?">👋 Chào khách</button>
+            <button class="canned-chip" data-text="Vui lòng cho tôi xin số điện thoại hoặc email để nhân viên liên hệ nhé.">📞 Xin SĐT/Email</button>
+            <button class="canned-chip" data-text="Cảm ơn bạn đã liên hệ! Nếu cần thêm hỗ trợ, hãy nhắn cho chúng tôi bất cứ lúc nào.">🙏 Cảm ơn</button>
+          </div>
+
+          <div class="chat-composer">
+            <textarea id="replyInput" rows="2" placeholder="Nhập câu trả lời... (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+            <button id="sendReplyBtn" class="btn-primary">Gửi</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visitor Details Panel -->
+      <aside id="visitorPanel" class="visitor-panel" style="display:none;">
+        <h4>Thông tin khách hàng</h4>
+        <div class="info-field">
+          <label>Tên hiển thị</label>
+          <input type="text" id="infoName" />
+        </div>
+        <div class="info-field">
+          <label>Email</label>
+          <input type="email" id="infoEmail" placeholder="Chưa có email" />
+        </div>
+        <button id="saveVisitorInfoBtn" class="btn-primary full-width">Cập nhật thông tin</button>
+        <hr />
+        <div class="meta-item" style="display:none;"><span>Visitor ID</span><code id="infoVisitorId"></code></div>
+        <div class="meta-item"><span>Trạng thái</span><strong id="infoStatus"></strong></div>
+        <div class="meta-item"><span>Bắt đầu lúc</span><span id="infoCreated"></span></div>
+      </aside>
+    </main>
+
+    <!-- Settings Tab -->
+    <main id="tabSettings" class="settings-layout" style="display:none;">
+      <div class="settings-container">
+        <h2>Cài đặt Widget & Mã nhúng</h2>
+        <p class="settings-sub">Tuỳ chỉnh giao diện khung chat và sao chép mã nhúng vào website của bạn.</p>
+
+        <div class="card">
+          <h3>1. Mã nhúng vào Website</h3>
+          <p class="card-desc">Dán đoạn mã dưới đây vào trước thẻ <code>&lt;/body&gt;</code> trên bất kỳ website nào:</p>
+          <div class="embed-box">
+            <code id="embedCodeText"></code>
+            <button id="copyEmbedBtn" class="btn-primary">Sao chép</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>2. Giao diện & Lời chào Widget</h3>
+          <form id="settingsForm" class="settings-form">
+            <div class="form-group">
+              <label>Tiêu đề khung chat</label>
+              <input type="text" id="setWidgetTitle" required />
+            </div>
+            <div class="form-group">
+              <label>Tin nhắn chào mừng</label>
+              <textarea id="setWelcomeMsg" rows="2" required></textarea>
+            </div>
+            <div class="form-group">
+              <label>Màu chủ đạo</label>
+              <div class="color-row">
+                <input type="color" id="setPrimaryColor" />
+                <input type="text" id="setPrimaryColorHex" maxlength="7" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Câu hỏi gợi ý nhanh (mỗi dòng 1 câu, tối đa 6)</label>
+              <textarea id="setQuickReplies" rows="4"></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Lưu cài đặt</button>
+              <span id="settingsSavedMsg" class="saved-msg" style="display:none;">✓ Đã lưu & cập nhật real-time!</span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toastBanner" class="toast-banner" style="display:none;">
+    <div class="toast-icon">💬</div>
+    <div class="toast-body">
+      <strong id="toastTitle">Tin nhắn mới</strong>
+      <div id="toastMsg"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>
