@@ -24,16 +24,15 @@
       <form id="loginForm">
         <div class="form-group">
           <label for="loginUser">Tài khoản</label>
-          <input type="text" id="loginUser" value="admin" required autocomplete="username" />
+          <input type="text" id="loginUser" placeholder="Nhập tài khoản" required autocomplete="username" />
         </div>
         <div class="form-group">
           <label for="loginPass">Mật khẩu</label>
-          <input type="password" id="loginPass" value="admin123" required autocomplete="current-password" />
+          <input type="password" id="loginPass" placeholder="Nhập mật khẩu" required autocomplete="current-password" />
         </div>
         <div id="loginError" class="error-msg" style="display:none;"></div>
         <button type="submit" class="btn-primary full-width">Đăng nhập</button>
       </form>
-      <div class="login-hint">Mặc định: <code>admin</code> / <code>admin123</code></div>
     </div>
   </div>
 
@@ -41,29 +40,44 @@
   <div id="appShell" class="app-shell" style="display:none;">
     <!-- Left Nav Rail -->
     <aside class="nav-rail">
-      <div class="nav-brand" title="SampleChat">💬</div>
+      <div class="nav-brand" title="SampleChat">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+      </div>
       <nav class="nav-items">
-        <button class="nav-btn active" data-tab="inbox" title="Hộp thư">
-          <span>📥</span>
+        <button class="nav-btn active" data-tab="inbox" title="Hộp thư khách hàng">
+          <span class="nav-svg"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>
           <small>Hộp thư</small>
           <span id="totalUnreadBadge" class="nav-badge" style="display:none;">0</span>
         </button>
+        <button class="nav-btn" data-tab="team" title="Chat nội bộ & Nhóm Admin">
+          <span class="nav-svg"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <small>Nội bộ</small>
+          <span id="teamUnreadBadge" class="nav-badge" style="display:none;">0</span>
+        </button>
+        <button class="nav-btn" data-tab="accounts" title="Quản lý tài khoản Admin">
+          <span class="nav-svg"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <small>Admin</small>
+        </button>
         <button class="nav-btn" data-tab="settings" title="Cài đặt Widget">
-          <span>⚙️</span>
+          <span class="nav-svg"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
           <small>Widget</small>
         </button>
       </nav>
       <div class="nav-bottom">
+        <button id="openProfileBtn" class="nav-btn" title="Thông tin cá nhân & Đổi mật khẩu">
+          <span class="nav-svg"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+          <small>Hồ sơ</small>
+        </button>
         <button id="notifyToggleBtn" class="nav-btn" title="Bật/Tắt thông báo tin nhắn mới">
-          <span id="notifyIcon">🔔</span>
+          <span id="notifyIcon" class="nav-svg"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
           <small id="notifyLabel">Thông báo</small>
         </button>
         <a href="/demo.html" target="_blank" class="nav-btn" title="Mở trang Demo">
-          <span>🌐</span>
+          <span class="nav-svg"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
           <small>Demo</small>
         </a>
-        <button id="logoutBtn" class="nav-btn" title="Đăng xuất">
-          <span>🚪</span>
+        <button id="logoutBtn" class="nav-btn nav-btn-logout" title="Đăng xuất">
+          <span class="nav-svg"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
           <small>Thoát</small>
         </button>
       </div>
@@ -151,23 +165,327 @@
       </aside>
     </main>
 
-    <!-- Settings Tab -->
-    <main id="tabSettings" class="settings-layout" style="display:none;">
-      <div class="settings-container">
-        <h2>Cài đặt Widget & Mã nhúng</h2>
-        <p class="settings-sub">Tuỳ chỉnh giao diện khung chat và sao chép mã nhúng vào website của bạn.</p>
+    <!-- Team / Internal Admin Chat Tab -->
+    <main id="tabTeam" class="inbox-layout" style="display:none;">
+      <section class="conv-sidebar">
+        <div class="conv-sidebar-header">
+          <h3>Chat nội bộ</h3>
+          <button id="openGroupModalBtn" class="btn-primary btn-xs">+ Tạo nhóm</button>
+        </div>
+        <div class="conv-search">
+          <input type="text" id="teamSearchInput" placeholder="Tìm nhóm hoặc thành viên..." />
+        </div>
+        <div class="conv-filters" id="teamSidebarTabs">
+          <button type="button" class="filter-btn active" data-team-view="rooms">💬 Hội thoại</button>
+          <button type="button" class="filter-btn" data-team-view="contacts">👥 Danh bạ (<span id="teamContactsCount">0</span>)</button>
+        </div>
+        <div id="teamRoomList" class="conv-list"></div>
+        <div id="teamMembersList" class="conv-list" style="display:none;"></div>
+      </section>
 
-        <div class="card">
-          <h3>1. Mã nhúng vào Website</h3>
-          <p class="card-desc">Dán đoạn mã dưới đây vào trước thẻ <code>&lt;/body&gt;</code> trên bất kỳ website nào:</p>
-          <div class="embed-box">
-            <code id="embedCodeText"></code>
-            <button id="copyEmbedBtn" class="btn-primary">Sao chép</button>
+      <section class="chat-main">
+        <div id="teamChatEmpty" class="chat-empty">
+          <div class="empty-icon">👥</div>
+          <h3>Chat nội bộ giữa các Admin</h3>
+          <p>Chọn một Admin ở danh sách bên trái để nhắn tin riêng hoặc bấm <strong>+ Tạo nhóm</strong> để tạo nhóm chat.</p>
+        </div>
+
+        <div id="teamChatActive" class="chat-active" style="display:none;">
+          <header class="chat-header">
+            <div class="chat-header-info">
+              <button id="teamMobileBackBtn" class="mobile-icon-btn" title="Quay lại">←</button>
+              <div class="chat-avatar" id="teamActiveAvatar">A</div>
+              <div>
+                <div class="chat-title-row">
+                  <strong id="teamActiveName">Admin</strong>
+                  <span id="teamActiveTag" class="status-tag online">Online</span>
+                </div>
+                <div id="teamActiveSub" class="chat-page-url"></div>
+              </div>
+            </div>
+            <div class="chat-header-actions">
+              <button id="addGroupMemberBtn" class="zalo-header-icon-btn" style="display:none;" title="Thêm thành viên">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              </button>
+              <button id="toggleTeamInfoBtn" class="zalo-header-icon-btn active" title="Thông tin hội thoại">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+              </button>
+              <button id="deleteTeamRoomBtn" class="btn-danger-outline" style="display:none;">Xoá nhóm</button>
+            </div>
+          </header>
+
+          <div id="teamMessageList" class="message-list"></div>
+          <div id="teamTypingBar" class="typing-bar" style="display:none;">Đang nhập tin nhắn...</div>
+
+          <div class="team-composer-wrap zalo-composer">
+            <div id="teamMentionPopup" class="mention-popup" style="display:none;"></div>
+            <div id="teamEmojiPopup" class="emoji-popup" style="display:none;"></div>
+
+            <div class="zalo-toolbar">
+              <button type="button" id="teamEmojiBtn" class="zalo-tool-btn" title="Gửi Sticker">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+              </button>
+              <button type="button" id="teamMediaBtn" class="zalo-tool-btn" title="Gửi hình ảnh / video">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
+              </button>
+              <button type="button" id="teamFileBtn" class="zalo-tool-btn" title="Đính kèm tệp">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              </button>
+              <button type="button" id="teamMentionBtn" class="zalo-tool-btn" title="Nhắc tên (@)">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
+              </button>
+              <span id="teamUploadStatus" class="upload-status" style="display:none;">Đang tải lên...</span>
+              <input type="file" id="teamMediaInput" accept="image/*,video/*" multiple style="display:none;" />
+              <input type="file" id="teamFileInput" multiple style="display:none;" />
+            </div>
+
+            <div class="zalo-input-row">
+              <textarea id="teamReplyInput" rows="1" placeholder="Nhập @, tin nhắn tới..."></textarea>
+              <div class="zalo-input-actions">
+                <button type="button" id="teamEmojiBtn2" class="zalo-tool-btn" title="Chọn Emoji">
+                  <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                </button>
+                <button type="button" id="teamLikeBtn" class="zalo-like-btn" title="Gửi Thích (👍)">👍</button>
+                <button type="button" id="teamSendBtn" class="zalo-send-btn" style="display:none;" title="Gửi tin nhắn">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                </button>
+              </div>
+            </div>
           </div>
+        </div>
+      </section>
+
+      <!-- Zalo-style Right Group/Chat Info Panel -->
+      <aside id="teamInfoPanel" class="team-info-panel" style="display:none;">
+        <div class="tip-header">
+          <h4 id="tipTitle">Thông tin nhóm</h4>
+          <button type="button" id="closeTeamInfoBtn" class="tip-close-btn" title="Đóng">✕</button>
+        </div>
+        <div class="tip-scroll">
+          <!-- Profile & 4 quick actions -->
+          <div class="tip-hero">
+            <div id="tipAvatarWrap" class="tip-avatar-wrap"></div>
+            <div class="tip-name-row">
+              <strong id="tipRoomName">Nhóm chat</strong>
+              <button type="button" id="tipRenameBtn" class="tip-edit-btn" title="Đổi tên nhóm" style="display:none;">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+            </div>
+            <div id="tipQuickActions" class="tip-actions-grid">
+              <button type="button" id="tipMuteBtn" class="tip-action-btn">
+                <span class="tip-action-icon" id="tipMuteIcon"></span>
+                <small id="tipMuteLabel">Tắt thông báo</small>
+              </button>
+              <button type="button" id="tipPinBtn" class="tip-action-btn">
+                <span class="tip-action-icon">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+                </span>
+                <small id="tipPinLabel">Ghim hội thoại</small>
+              </button>
+              <button type="button" id="tipAddMemberBtn" class="tip-action-btn" style="display:none;">
+                <span class="tip-action-icon">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                </span>
+                <small>Thêm thành viên</small>
+              </button>
+              <button type="button" id="tipDeleteGroupBtn" class="tip-action-btn danger" style="display:none;">
+                <span class="tip-action-icon">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </span>
+                <small>Xoá nhóm</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- Accordion: Thành viên nhóm -->
+          <div id="tipMembersSection" class="tip-section">
+            <button type="button" class="tip-section-header" data-acc="members">
+              <span>Thành viên nhóm</span>
+              <span class="tip-chevron">▾</span>
+            </button>
+            <div class="tip-section-body" id="tipMembersBody">
+              <div id="tipMembersSummary" class="tip-members-summary"></div>
+              <div id="tipMembersList" class="tip-members-list"></div>
+            </div>
+          </div>
+
+          <!-- Accordion: Ảnh/Video -->
+          <div class="tip-section">
+            <button type="button" class="tip-section-header" data-acc="media">
+              <span>Ảnh/Video <small id="tipMediaCount" class="tip-count"></small></span>
+              <span class="tip-chevron">▾</span>
+            </button>
+            <div class="tip-section-body" id="tipMediaBody">
+              <div id="tipMediaGrid" class="tip-media-grid"></div>
+            </div>
+          </div>
+
+          <!-- Accordion: File -->
+          <div class="tip-section">
+            <button type="button" class="tip-section-header" data-acc="files">
+              <span>File <small id="tipFilesCount" class="tip-count"></small></span>
+              <span class="tip-chevron">▾</span>
+            </button>
+            <div class="tip-section-body" id="tipFilesBody">
+              <div id="tipFilesList" class="tip-links-list"></div>
+            </div>
+          </div>
+
+          <!-- Accordion: Link -->
+          <div class="tip-section">
+            <button type="button" class="tip-section-header" data-acc="links">
+              <span>Link <small id="tipLinksCount" class="tip-count"></small></span>
+              <span class="tip-chevron">▾</span>
+            </button>
+            <div class="tip-section-body" id="tipLinksBody">
+              <div id="tipLinksList" class="tip-links-list"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Admin Accounts Management Tab -->
+    <main id="tabAccounts" class="settings-layout" style="display:none;">
+      <div class="settings-container">
+        <h2>Quản lý tài khoản Admin</h2>
+        <p class="settings-sub">Tạo thêm tài khoản cho các quản trị viên hoặc nhân viên hỗ trợ để cùng quản lý và chat nội bộ.</p>
+
+        <div id="createAccountCard" class="card">
+          <h3>1. Tạo tài khoản mới</h3>
+          <form id="createAccountForm" class="settings-form">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>Tên đăng nhập *</label>
+                <input type="text" id="newAccUsername" placeholder="vd: admin2" required minlength="3" />
+              </div>
+              <div class="form-group">
+                <label>Tên hiển thị *</label>
+                <input type="text" id="newAccDisplayName" placeholder="vd: Nguyễn Văn A" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Mật khẩu *</label>
+              <input type="password" id="newAccPassword" placeholder="Tối thiểu 6 ký tự" required minlength="6" />
+            </div>
+            <div class="form-group">
+              <label>Vai trò tài khoản</label>
+              <input type="hidden" id="newAccRole" value="admin" />
+              <div id="newAccRoleCards" class="role-cards">
+                <button type="button" class="role-card active" data-role="admin">
+                  <span class="role-card-icon">👑</span>
+                  <div>
+                    <div class="role-card-title">Admin (Quản trị viên)</div>
+                    <div class="role-card-sub">Toàn quyền quản lý hệ thống</div>
+                  </div>
+                </button>
+                <button type="button" class="role-card" data-role="agent">
+                  <span class="role-card-icon">🎧</span>
+                  <div>
+                    <div class="role-card-title">Nhân viên hỗ trợ</div>
+                    <div class="role-card-sub">Tuỳ chỉnh từng quyền bên dưới</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+            <div id="newAccPermWrap" class="form-group">
+              <div class="perm-header-bar">
+                <label style="margin:0;">Phân quyền chi tiết</label>
+                <span id="newAccPermSummary" class="perm-summary-pill">5 / 5 quyền</span>
+              </div>
+              <div id="newAccPermGrid" class="perm-groups">
+                <div class="perm-group-title">Tác vụ vận hành</div>
+                <div class="perm-list">
+                  <label class="perm-row">
+                    <div class="perm-row-left">
+                      <span class="perm-icon">📥</span>
+                      <div>
+                        <div class="perm-title">Hộp thư & Trả lời khách</div>
+                        <div class="perm-desc">Xem danh sách và nhắn tin hỗ trợ khách hàng</div>
+                      </div>
+                    </div>
+                    <span class="perm-switch"><input type="checkbox" name="perm" value="manage_inbox" checked /><span class="perm-slider"></span></span>
+                  </label>
+                  <label class="perm-row">
+                    <div class="perm-row-left">
+                      <span class="perm-icon">🗑️</span>
+                      <div>
+                        <div class="perm-title">Xoá cuộc trò chuyện</div>
+                        <div class="perm-desc">Cho phép xoá vĩnh viễn lịch sử chat khách hàng</div>
+                      </div>
+                    </div>
+                    <span class="perm-switch"><input type="checkbox" name="perm" value="delete_conversation" checked /><span class="perm-slider"></span></span>
+                  </label>
+                  <label class="perm-row">
+                    <div class="perm-row-left">
+                      <span class="perm-icon">👥</span>
+                      <div>
+                        <div class="perm-title">Chat nội bộ & Tạo nhóm</div>
+                        <div class="perm-desc">Nhắn tin riêng và tạo nhóm chat giữa các Admin</div>
+                      </div>
+                    </div>
+                    <span class="perm-switch"><input type="checkbox" name="perm" value="manage_team" checked /><span class="perm-slider"></span></span>
+                  </label>
+                </div>
+
+                <div class="perm-group-title">Quản trị hệ thống</div>
+                <div class="perm-list">
+                  <label class="perm-row">
+                    <div class="perm-row-left">
+                      <span class="perm-icon">⚙️</span>
+                      <div>
+                        <div class="perm-title">Cài đặt Widget</div>
+                        <div class="perm-desc">Tuỳ chỉnh giao diện và lời chào khung chat</div>
+                      </div>
+                    </div>
+                    <span class="perm-switch"><input type="checkbox" name="perm" value="manage_widget" checked /><span class="perm-slider"></span></span>
+                  </label>
+                  <label class="perm-row">
+                    <div class="perm-row-left">
+                      <span class="perm-icon">🛡️</span>
+                      <div>
+                        <div class="perm-title">Quản lý & Phân quyền tài khoản</div>
+                        <div class="perm-desc">Tạo mới, đổi mật khẩu, phân quyền và xoá tài khoản</div>
+                      </div>
+                    </div>
+                    <span class="perm-switch"><input type="checkbox" name="perm" value="manage_accounts" checked /><span class="perm-slider"></span></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div id="createAccountError" class="error-msg" style="display:none;"></div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Tạo tài khoản</button>
+              <span id="createAccountOk" class="saved-msg" style="display:none;">✓ Đã tạo tài khoản!</span>
+            </div>
+          </form>
         </div>
 
         <div class="card">
-          <h3>2. Giao diện & Lời chào Widget</h3>
+          <div class="accounts-card-header">
+            <h3 style="margin:0;">2. Danh sách tài khoản (<span id="accountsCount">0</span>)</h3>
+            <div class="accounts-toolbar">
+              <input type="text" id="accountsSearchInput" class="accounts-search-input" placeholder="🔍 Tìm tên hoặc @username..." />
+              <select id="accountsRoleFilter" class="accounts-role-filter">
+                <option value="all">Tất cả vai trò</option>
+                <option value="admin">Admin</option>
+                <option value="agent">Nhân viên</option>
+              </select>
+            </div>
+          </div>
+          <div id="accountsList" class="accounts-list"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Settings Tab -->
+    <main id="tabSettings" class="settings-layout" style="display:none;">
+      <div class="settings-container">
+        <h2>Cài đặt Widget</h2>
+        <p class="settings-sub">Tuỳ chỉnh giao diện và lời chào khung chat trên website của bạn.</p>
+
+        <div class="card">
+          <h3>Giao diện & Lời chào Widget</h3>
           <form id="settingsForm" class="settings-form">
             <div class="form-group">
               <label>Tiêu đề khung chat</label>
@@ -196,6 +514,208 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <div id="groupModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card zalo-modal">
+      <div class="zalo-modal-header">
+        <h3 id="groupModalTitle">Tạo nhóm</h3>
+        <button type="button" id="closeGroupModalBtn" class="modal-close" title="Đóng">✕</button>
+      </div>
+      <form id="groupModalForm" class="zalo-modal-form">
+        <div id="groupNameWrap" class="zalo-group-name-row">
+          <div class="zalo-group-icon">👥</div>
+          <input type="text" id="groupNameInput" placeholder="Nhập tên nhóm..." />
+        </div>
+
+        <div class="zalo-search-wrap">
+          <span class="zalo-search-icon">🔍</span>
+          <input type="text" id="groupMemberSearch" placeholder="Nhập tên hoặc @username để tìm..." />
+        </div>
+
+        <div class="zalo-section-title">
+          <span>Chọn thành viên</span>
+          <span id="groupSelectedCount" class="zalo-selected-badge">Đã chọn: 0</span>
+        </div>
+
+        <div id="groupMembersCheckList" class="zalo-member-list"></div>
+        <div id="groupModalError" class="error-msg" style="display:none;margin:8px 20px 0;"></div>
+
+        <div class="zalo-modal-footer">
+          <button type="button" id="cancelGroupModalBtn" class="btn-outline">Huỷ</button>
+          <button type="submit" id="submitGroupModalBtn" class="btn-primary">Tạo nhóm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="permModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card zalo-modal">
+      <div class="zalo-modal-header">
+        <h3 id="permModalTitle">Phân quyền tài khoản</h3>
+        <button type="button" id="closePermModalBtn" class="modal-close" title="Đóng">✕</button>
+      </div>
+      <form id="permModalForm" class="zalo-modal-form">
+        <div style="padding:16px 20px;overflow-y:auto;">
+          <div class="form-group">
+            <label>Vai trò</label>
+            <input type="hidden" id="permModalRole" value="agent" />
+            <div id="permModalRoleCards" class="role-cards">
+              <button type="button" class="role-card" data-role="admin">
+                <span class="role-card-icon">👑</span>
+                <div>
+                  <div class="role-card-title">Admin</div>
+                  <div class="role-card-sub">Toàn quyền</div>
+                </div>
+              </button>
+              <button type="button" class="role-card" data-role="agent">
+                <span class="role-card-icon">🎧</span>
+                <div>
+                  <div class="role-card-title">Nhân viên</div>
+                  <div class="role-card-sub">Tuỳ chọn quyền</div>
+                </div>
+              </button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <div class="perm-header-bar">
+              <label style="margin:0;">Quyền hạn chi tiết</label>
+              <span id="permModalSummary" class="perm-summary-pill">0 / 5 quyền</span>
+            </div>
+            <div id="permModalGrid" class="perm-groups">
+              <div class="perm-group-title">Tác vụ vận hành</div>
+              <div class="perm-list">
+                <label class="perm-row">
+                  <div class="perm-row-left">
+                    <span class="perm-icon">📥</span>
+                    <div>
+                      <div class="perm-title">Hộp thư & Trả lời khách</div>
+                      <div class="perm-desc">Xem và nhắn tin hỗ trợ khách hàng</div>
+                    </div>
+                  </div>
+                  <span class="perm-switch"><input type="checkbox" value="manage_inbox" /><span class="perm-slider"></span></span>
+                </label>
+                <label class="perm-row">
+                  <div class="perm-row-left">
+                    <span class="perm-icon">🗑️</span>
+                    <div>
+                      <div class="perm-title">Xoá cuộc trò chuyện</div>
+                      <div class="perm-desc">Xoá vĩnh viễn lịch sử chat khách hàng</div>
+                    </div>
+                  </div>
+                  <span class="perm-switch"><input type="checkbox" value="delete_conversation" /><span class="perm-slider"></span></span>
+                </label>
+                <label class="perm-row">
+                  <div class="perm-row-left">
+                    <span class="perm-icon">👥</span>
+                    <div>
+                      <div class="perm-title">Chat nội bộ & Tạo nhóm</div>
+                      <div class="perm-desc">Nhắn tin riêng và tạo nhóm giữa các Admin</div>
+                    </div>
+                  </div>
+                  <span class="perm-switch"><input type="checkbox" value="manage_team" /><span class="perm-slider"></span></span>
+                </label>
+              </div>
+              <div class="perm-group-title">Quản trị hệ thống</div>
+              <div class="perm-list">
+                <label class="perm-row">
+                  <div class="perm-row-left">
+                    <span class="perm-icon">⚙️</span>
+                    <div>
+                      <div class="perm-title">Cài đặt Widget & Mã nhúng</div>
+                      <div class="perm-desc">Tuỳ chỉnh khung chat và sao chép mã nhúng</div>
+                    </div>
+                  </div>
+                  <span class="perm-switch"><input type="checkbox" value="manage_widget" /><span class="perm-slider"></span></span>
+                </label>
+                <label class="perm-row">
+                  <div class="perm-row-left">
+                    <span class="perm-icon">🛡️</span>
+                    <div>
+                      <div class="perm-title">Quản lý & Phân quyền tài khoản</div>
+                      <div class="perm-desc">Tạo, đổi mật khẩu, phân quyền và xoá tài khoản</div>
+                    </div>
+                  </div>
+                  <span class="perm-switch"><input type="checkbox" value="manage_accounts" /><span class="perm-slider"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div id="permModalError" class="error-msg" style="display:none;margin-top:10px;"></div>
+        </div>
+        <div class="zalo-modal-footer">
+          <button type="button" id="cancelPermModalBtn" class="btn-outline">Huỷ</button>
+          <button type="submit" class="btn-primary">Lưu phân quyền</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Account Info Modal (for Admin) -->
+  <div id="editAccountModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card zalo-modal">
+      <div class="zalo-modal-header">
+        <h3 id="editAccountTitle">Sửa thông tin tài khoản</h3>
+        <button type="button" id="closeEditAccountBtn" class="modal-close" title="Đóng">✕</button>
+      </div>
+      <form id="editAccountForm" class="zalo-modal-form">
+        <div style="padding:16px 20px;">
+          <div class="form-group">
+            <label>Tên đăng nhập *</label>
+            <input type="text" id="editAccUsername" required minlength="3" />
+          </div>
+          <div class="form-group">
+            <label>Tên hiển thị *</label>
+            <input type="text" id="editAccDisplayName" required />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Mật khẩu mới <small style="color:#6b7280;font-weight:400;">(để trống nếu không đổi)</small></label>
+            <input type="password" id="editAccPassword" placeholder="Tối thiểu 6 ký tự" minlength="6" />
+          </div>
+          <div id="editAccountError" class="error-msg" style="display:none;margin-top:10px;"></div>
+        </div>
+        <div class="zalo-modal-footer">
+          <button type="button" id="cancelEditAccountBtn" class="btn-outline">Huỷ</button>
+          <button type="submit" class="btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- My Profile & Change Password Modal -->
+  <div id="profileModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card zalo-modal">
+      <div class="zalo-modal-header">
+        <h3>Thông tin cá nhân</h3>
+        <button type="button" id="closeProfileModalBtn" class="modal-close" title="Đóng">✕</button>
+      </div>
+      <form id="profileModalForm" class="zalo-modal-form">
+        <div style="padding:16px 20px;">
+          <div class="form-group">
+            <label>Tài khoản</label>
+            <input type="text" id="profileUsername" disabled style="background:#f3f4f6;color:#6b7280;" />
+          </div>
+          <div class="form-group">
+            <label>Tên hiển thị *</label>
+            <input type="text" id="profileDisplayName" required />
+          </div>
+          <hr style="border:none;border-top:1px solid #e5e7eb;margin:14px 0;" />
+          <div class="form-group">
+            <label>Mật khẩu hiện tại <small style="color:#6b7280;font-weight:400;">(chỉ nhập nếu muốn đổi MK)</small></label>
+            <input type="password" id="profileCurrentPass" placeholder="Nhập mật khẩu hiện tại" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Mật khẩu mới</label>
+            <input type="password" id="profileNewPass" placeholder="Tối thiểu 6 ký tự" />
+          </div>
+          <div id="profileModalError" class="error-msg" style="display:none;margin-top:10px;"></div>
+        </div>
+        <div class="zalo-modal-footer">
+          <button type="button" id="cancelProfileModalBtn" class="btn-outline">Huỷ</button>
+          <button type="submit" class="btn-primary">Lưu thông tin</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <div id="toastBanner" class="toast-banner" style="display:none;">

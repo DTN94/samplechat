@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const crypto = require('node:crypto');
 const http = require('node:http');
 const path = require('node:path');
 const express = require('express');
@@ -9,7 +11,8 @@ const {
   verifyPassword,
   signToken,
   verifyToken,
-  getSettings
+  getSettings,
+  parseAgentPermissions
 } = require('./db');
 
 const PORT = process.env.PORT || 3000;
@@ -23,9 +26,41 @@ const io = new Server(server, {
   }
 });
 
+const UPLOAD_DIR = path.join(__dirname, 'public', 'uploads');
+if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+}
+
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
+function formatAgentRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    display_name: row.display_name,
+    role: row.role,
+    permissions: parseAgentPermissions(row.role, row.permissions),
+    created_at: row.created_at
+  };
+}
+
+function hasPermission(agent, permKey) {
+  if (!agent) return false;
+  if (agent.role === 'admin') return true;
+  return Boolean(agent.permissions && agent.permissions[permKey]);
+}
+
+function requirePermission(permKey) {
+  return (req, res, next) => {
+    if (!hasPermission(req.agent, permKey)) {
+      return res.status(403).json({ error: 'Tài khoản của bạn không có quyền thực hiện thao tác này.' });
+    }
+    next();
+  };
+}
 
 // Auth middleware for REST APIs
 function requireAuth(req, res, next) {
@@ -35,20 +70,80 @@ function requireAuth(req, res, next) {
   if (!payload) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
-  const agent = db.prepare('SELECT id, username, display_name, role FROM agents WHERE id = ?').get(payload.id);
+  const agent = db.prepare('SELECT id, username, display_name, role, permissions, created_at FROM agents WHERE id = ?').get(payload.id);
   if (!agent) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
-  req.agent = agent;
+  req.agent = formatAgentRow(agent);
   next();
 }
 
 // Track online visitors: Map<conversationId, Set<socketId>>
 const onlineVisitors = new Map();
+// Track online agents/admins: Map<agentId, Set<socketId>>
+const onlineAgents = new Map();
 
 function isVisitorOnline(conversationId) {
   const set = onlineVisitors.get(Number(conversationId));
   return Boolean(set && set.size > 0);
+}
+
+function isAgentOnline(agentId) {
+  const set = onlineAgents.get(Number(agentId));
+  return Boolean(set && set.size > 0);
+}
+
+function getOnlineAgentIds() {
+  return Array.from(onlineAgents.keys());
+}
+
+function getRoomMemberIds(roomId) {
+  return db.prepare('SELECT agent_id FROM internal_room_members WHERE room_id = ?')
+    .all(Number(roomId))
+    .map(r => r.agent_id);
+}
+
+function formatInternalRoom(room, forAgentId) {
+  if (!room) return null;
+  const members = db.prepare(`
+    SELECT a.id, a.username, a.display_name, a.role, m.last_read_message_id
+    FROM internal_room_members m
+    JOIN agents a ON a.id = m.agent_id
+    WHERE m.room_id = ?
+    ORDER BY a.id ASC
+  `).all(room.id).map(m => ({
+    id: m.id,
+    username: m.username,
+    display_name: m.display_name,
+    role: m.role,
+    online: isAgentOnline(m.id)
+  }));
+
+  let unreadCount = 0;
+  if (forAgentId) {
+    const memberRow = db.prepare(
+      'SELECT last_read_message_id FROM internal_room_members WHERE room_id = ? AND agent_id = ?'
+    ).get(room.id, forAgentId);
+    const lastReadId = memberRow ? memberRow.last_read_message_id : 0;
+    unreadCount = db.prepare(
+      'SELECT COUNT(*) AS cnt FROM internal_messages WHERE room_id = ? AND id > ? AND sender_id != ?'
+    ).get(room.id, lastReadId, forAgentId).cnt;
+  }
+
+  return {
+    ...room,
+    members,
+    unread_count: unreadCount
+  };
+}
+
+function emitRoomToMembers(roomId, eventName = 'internal:room_updated') {
+  const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(Number(roomId));
+  if (!room) return;
+  const memberIds = getRoomMemberIds(roomId);
+  for (const memberId of memberIds) {
+    agentNs.to(`agent:${memberId}`).emit(eventName, formatInternalRoom(room, memberId));
+  }
 }
 
 function formatConversation(row) {
@@ -73,17 +168,26 @@ app.post('/api/auth/login', (req, res) => {
   const token = signToken({ id: agent.id, username: agent.username, role: agent.role });
   res.json({
     token,
-    agent: {
-      id: agent.id,
-      username: agent.username,
-      display_name: agent.display_name,
-      role: agent.role
-    }
+    agent: formatAgentRow(agent)
   });
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
   res.json({ agent: req.agent });
+});
+
+app.patch('/api/auth/me', requireAuth, (req, res) => {
+  const { display_name } = req.body || {};
+  const cleanName = typeof display_name === 'string' ? display_name.trim() : '';
+  if (!cleanName) {
+    return res.status(400).json({ error: 'Vui lòng nhập tên hiển thị.' });
+  }
+  db.prepare('UPDATE agents SET display_name = ? WHERE id = ?').run(cleanName, req.agent.id);
+  const updated = db.prepare('SELECT id, username, display_name, role, permissions, created_at FROM agents WHERE id = ?').get(req.agent.id);
+  const formatted = formatAgentRow(updated);
+  agentNs.emit('agent:accounts_changed');
+  agentNs.to(`agent:${req.agent.id}`).emit('agent:self_updated', formatted);
+  res.json({ agent: formatted });
 });
 
 app.post('/api/auth/change-password', requireAuth, (req, res) => {
@@ -103,7 +207,7 @@ app.get('/api/widget/config', (req, res) => {
   res.json(getSettings());
 });
 
-app.put('/api/settings', requireAuth, (req, res) => {
+app.put('/api/settings', requireAuth, requirePermission('manage_widget'), (req, res) => {
   const { widget_title, welcome_message, primary_color, quick_replies } = req.body || {};
   const upsert = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
 
@@ -126,7 +230,7 @@ app.put('/api/settings', requireAuth, (req, res) => {
   res.json(updated);
 });
 
-app.get('/api/conversations', requireAuth, (req, res) => {
+app.get('/api/conversations', requireAuth, requirePermission('manage_inbox'), (req, res) => {
   const { status, q } = req.query;
   let sql = 'SELECT * FROM conversations WHERE 1=1';
   const params = [];
@@ -146,7 +250,7 @@ app.get('/api/conversations', requireAuth, (req, res) => {
   res.json(rows.map(formatConversation));
 });
 
-app.get('/api/conversations/:id/messages', requireAuth, (req, res) => {
+app.get('/api/conversations/:id/messages', requireAuth, requirePermission('manage_inbox'), (req, res) => {
   const id = Number(req.params.id);
   const conv = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id);
   if (!conv) return res.status(404).json({ error: 'Not found' });
@@ -155,7 +259,7 @@ app.get('/api/conversations/:id/messages', requireAuth, (req, res) => {
   res.json({ conversation: formatConversation(conv), messages });
 });
 
-app.patch('/api/conversations/:id', requireAuth, (req, res) => {
+app.patch('/api/conversations/:id', requireAuth, requirePermission('manage_inbox'), (req, res) => {
   const id = Number(req.params.id);
   const conv = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id);
   if (!conv) return res.status(404).json({ error: 'Not found' });
@@ -179,11 +283,326 @@ app.patch('/api/conversations/:id', requireAuth, (req, res) => {
   res.json(updated);
 });
 
-app.delete('/api/conversations/:id', requireAuth, (req, res) => {
+app.delete('/api/conversations/:id', requireAuth, requirePermission('delete_conversation'), (req, res) => {
   const id = Number(req.params.id);
   db.prepare('DELETE FROM conversations WHERE id = ?').run(id);
   io.of('/agent').emit('agent:conversation_deleted', { id });
   res.json({ ok: true });
+});
+
+// ---------------- AGENT / ADMIN MANAGEMENT API ----------------
+
+app.get('/api/agents', requireAuth, (req, res) => {
+  const rows = db.prepare('SELECT id, username, display_name, role, permissions, created_at FROM agents ORDER BY id ASC').all();
+  res.json(rows.map(a => ({ ...formatAgentRow(a), online: isAgentOnline(a.id) })));
+});
+
+app.post('/api/agents', requireAuth, requirePermission('manage_accounts'), (req, res) => {
+  const { username, password, display_name, role, permissions } = req.body || {};
+  const cleanUser = typeof username === 'string' ? username.trim() : '';
+  const cleanName = typeof display_name === 'string' ? display_name.trim() : '';
+  const cleanRole = role === 'agent' ? 'agent' : 'admin';
+
+  if (!cleanUser || cleanUser.length < 3 || !/^[a-zA-Z0-9_.-]+$/.test(cleanUser)) {
+    return res.status(400).json({ error: 'Tên đăng nhập tối thiểu 3 ký tự (chữ, số, _, ., -).' });
+  }
+  if (!password || String(password).length < 6) {
+    return res.status(400).json({ error: 'Mật khẩu phải có ít nhất 6 ký tự.' });
+  }
+
+  const existing = db.prepare('SELECT id FROM agents WHERE username = ?').get(cleanUser);
+  if (existing) {
+    return res.status(409).json({ error: 'Tên đăng nhập đã tồn tại.' });
+  }
+
+  const cleanPerms = parseAgentPermissions(cleanRole, permissions);
+  const info = db.prepare(
+    'INSERT INTO agents (username, password_hash, display_name, role, permissions) VALUES (?, ?, ?, ?, ?)'
+  ).run(cleanUser, hashPassword(String(password)), cleanName || cleanUser, cleanRole, JSON.stringify(cleanPerms));
+
+  const created = db.prepare('SELECT id, username, display_name, role, permissions, created_at FROM agents WHERE id = ?').get(info.lastInsertRowid);
+  const formatted = { ...formatAgentRow(created), online: false };
+  agentNs.emit('agent:accounts_changed');
+  res.status(201).json(formatted);
+});
+
+app.patch('/api/agents/:id', requireAuth, requirePermission('manage_accounts'), (req, res) => {
+  const id = Number(req.params.id);
+  const target = db.prepare('SELECT * FROM agents WHERE id = ?').get(id);
+  if (!target) return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
+
+  const { username, display_name, role, password, permissions } = req.body || {};
+  if (typeof username === 'string' && username.trim() && username.trim() !== target.username) {
+    const cleanUser = username.trim();
+    if (cleanUser.length < 3 || !/^[a-zA-Z0-9_.-]+$/.test(cleanUser)) {
+      return res.status(400).json({ error: 'Tên đăng nhập tối thiểu 3 ký tự (chữ, số, _, ., -).' });
+    }
+    const dup = db.prepare('SELECT id FROM agents WHERE username = ? AND id != ?').get(cleanUser, id);
+    if (dup) {
+      return res.status(409).json({ error: 'Tên đăng nhập đã tồn tại.' });
+    }
+    db.prepare('UPDATE agents SET username = ? WHERE id = ?').run(cleanUser, id);
+  }
+  if (typeof display_name === 'string' && display_name.trim()) {
+    db.prepare('UPDATE agents SET display_name = ? WHERE id = ?').run(display_name.trim(), id);
+  }
+  let nextRole = target.role;
+  if (role === 'admin' || role === 'agent') {
+    if (id === req.agent.id && role !== 'admin') {
+      return res.status(400).json({ error: 'Không thể tự hạ quyền của chính mình.' });
+    }
+    nextRole = role;
+    db.prepare('UPDATE agents SET role = ? WHERE id = ?').run(role, id);
+  }
+  if (permissions && typeof permissions === 'object') {
+    const cleanPerms = parseAgentPermissions(nextRole, permissions);
+    db.prepare('UPDATE agents SET permissions = ? WHERE id = ?').run(JSON.stringify(cleanPerms), id);
+  }
+  if (typeof password === 'string' && password.length > 0) {
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+    }
+    db.prepare('UPDATE agents SET password_hash = ? WHERE id = ?').run(hashPassword(password), id);
+  }
+
+  const updated = db.prepare('SELECT id, username, display_name, role, permissions, created_at FROM agents WHERE id = ?').get(id);
+  const formatted = { ...formatAgentRow(updated), online: isAgentOnline(updated.id) };
+  agentNs.emit('agent:accounts_changed');
+  agentNs.to(`agent:${id}`).emit('agent:self_updated', formatted);
+  res.json(formatted);
+});
+
+app.delete('/api/agents/:id', requireAuth, requirePermission('manage_accounts'), (req, res) => {
+  const id = Number(req.params.id);
+  if (id === req.agent.id) {
+    return res.status(400).json({ error: 'Không thể tự xoá tài khoản đang đăng nhập.' });
+  }
+  db.prepare('DELETE FROM agents WHERE id = ?').run(id);
+  agentNs.emit('agent:accounts_changed');
+  res.json({ ok: true });
+});
+
+// ---------------- INTERNAL ADMIN CHAT API ----------------
+
+app.get('/api/internal/rooms', requireAuth, (req, res) => {
+  const rooms = db.prepare(`
+    SELECT r.*
+    FROM internal_rooms r
+    JOIN internal_room_members m ON m.room_id = r.id
+    WHERE m.agent_id = ?
+    ORDER BY datetime(r.last_message_at) DESC, r.id DESC
+  `).all(req.agent.id);
+
+  res.json(rooms.map(r => formatInternalRoom(r, req.agent.id)));
+});
+
+app.post('/api/internal/rooms/direct', requireAuth, (req, res) => {
+  const targetId = Number((req.body || {}).targetAgentId);
+  if (!targetId || targetId === req.agent.id) {
+    return res.status(400).json({ error: 'Tài khoản nhận không hợp lệ.' });
+  }
+  const target = db.prepare('SELECT id FROM agents WHERE id = ?').get(targetId);
+  if (!target) return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
+
+  const minId = Math.min(req.agent.id, targetId);
+  const maxId = Math.max(req.agent.id, targetId);
+  const directKey = `${minId}:${maxId}`;
+
+  let room = db.prepare('SELECT * FROM internal_rooms WHERE direct_key = ?').get(directKey);
+  if (!room) {
+    const now = new Date().toISOString();
+    const info = db.prepare(
+      'INSERT INTO internal_rooms (type, name, direct_key, created_by, last_message_at, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run('direct', '', directKey, req.agent.id, now, now);
+    const roomId = info.lastInsertRowid;
+    db.prepare('INSERT OR IGNORE INTO internal_room_members (room_id, agent_id) VALUES (?, ?)').run(roomId, req.agent.id);
+    db.prepare('INSERT OR IGNORE INTO internal_room_members (room_id, agent_id) VALUES (?, ?)').run(roomId, targetId);
+    room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(roomId);
+    emitRoomToMembers(room.id);
+  }
+
+  res.json(formatInternalRoom(room, req.agent.id));
+});
+
+app.post('/api/internal/rooms/group', requireAuth, (req, res) => {
+  const { name, memberIds } = req.body || {};
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  if (!cleanName) {
+    return res.status(400).json({ error: 'Vui lòng nhập tên nhóm chat.' });
+  }
+
+  const rawIds = Array.isArray(memberIds) ? memberIds.map(Number).filter(Boolean) : [];
+  const uniqueIds = Array.from(new Set([req.agent.id, ...rawIds]));
+  if (uniqueIds.length < 2) {
+    return res.status(400).json({ error: 'Nhóm chat cần ít nhất 2 thành viên.' });
+  }
+
+  const now = new Date().toISOString();
+  const info = db.prepare(
+    'INSERT INTO internal_rooms (type, name, direct_key, created_by, last_message_at, created_at) VALUES (?, ?, NULL, ?, ?, ?)'
+  ).run('group', cleanName, req.agent.id, now, now);
+  const roomId = info.lastInsertRowid;
+
+  const insertMember = db.prepare('INSERT OR IGNORE INTO internal_room_members (room_id, agent_id) VALUES (?, ?)');
+  for (const id of uniqueIds) {
+    const exists = db.prepare('SELECT id FROM agents WHERE id = ?').get(id);
+    if (exists) insertMember.run(roomId, id);
+  }
+
+  emitRoomToMembers(roomId);
+  const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(roomId);
+  res.status(201).json(formatInternalRoom(room, req.agent.id));
+});
+
+app.post('/api/internal/rooms/:id/members', requireAuth, (req, res) => {
+  const roomId = Number(req.params.id);
+  const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(roomId);
+  if (!room || room.type !== 'group') {
+    return res.status(404).json({ error: 'Không tìm thấy nhóm chat.' });
+  }
+  const isMember = db.prepare('SELECT 1 FROM internal_room_members WHERE room_id = ? AND agent_id = ?').get(roomId, req.agent.id);
+  if (!isMember) return res.status(403).json({ error: 'Bạn không thuộc nhóm này.' });
+
+  const rawIds = Array.isArray((req.body || {}).memberIds) ? req.body.memberIds.map(Number).filter(Boolean) : [];
+  const insertMember = db.prepare('INSERT OR IGNORE INTO internal_room_members (room_id, agent_id) VALUES (?, ?)');
+  for (const id of rawIds) {
+    const exists = db.prepare('SELECT id FROM agents WHERE id = ?').get(id);
+    if (exists) insertMember.run(roomId, id);
+  }
+
+  emitRoomToMembers(roomId);
+  res.json(formatInternalRoom(room, req.agent.id));
+});
+
+app.patch('/api/internal/rooms/:id', requireAuth, requirePermission('manage_team'), (req, res) => {
+  const roomId = Number(req.params.id);
+  const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(roomId);
+  if (!room || room.type !== 'group') {
+    return res.status(404).json({ error: 'Không tìm thấy nhóm chat.' });
+  }
+  const isMember = db.prepare('SELECT 1 FROM internal_room_members WHERE room_id = ? AND agent_id = ?').get(roomId, req.agent.id);
+  if (!isMember) return res.status(403).json({ error: 'Bạn không thuộc nhóm này.' });
+
+  const cleanName = typeof (req.body || {}).name === 'string' ? req.body.name.trim() : '';
+  if (!cleanName) return res.status(400).json({ error: 'Vui lòng nhập tên nhóm.' });
+
+  db.prepare('UPDATE internal_rooms SET name = ? WHERE id = ?').run(cleanName, roomId);
+  emitRoomToMembers(roomId);
+  const updated = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(roomId);
+  res.json(formatInternalRoom(updated, req.agent.id));
+});
+
+app.delete('/api/internal/rooms/:id/members/:agentId', requireAuth, requirePermission('manage_team'), (req, res) => {
+  const roomId = Number(req.params.id);
+  const targetId = Number(req.params.agentId);
+  const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(roomId);
+  if (!room || room.type !== 'group') {
+    return res.status(404).json({ error: 'Không tìm thấy nhóm chat.' });
+  }
+  if (targetId !== req.agent.id && req.agent.role !== 'admin' && room.created_by !== req.agent.id) {
+    return res.status(403).json({ error: 'Chỉ người tạo hoặc Admin mới có quyền mời ra khỏi nhóm.' });
+  }
+  db.prepare('DELETE FROM internal_room_members WHERE room_id = ? AND agent_id = ?').run(roomId, targetId);
+  agentNs.to(`agent:${targetId}`).emit('internal:room_deleted', { id: roomId });
+  emitRoomToMembers(roomId);
+  res.json({ ok: true });
+});
+
+app.delete('/api/internal/rooms/:id', requireAuth, (req, res) => {
+  const roomId = Number(req.params.id);
+  const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: 'Không tìm thấy phòng chat.' });
+
+  if (room.type === 'group' && req.agent.role !== 'admin' && room.created_by !== req.agent.id) {
+    return res.status(403).json({ error: 'Chỉ người tạo hoặc Admin mới có quyền xoá nhóm.' });
+  }
+
+  const memberIds = getRoomMemberIds(roomId);
+  db.prepare('DELETE FROM internal_rooms WHERE id = ?').run(roomId);
+  for (const memberId of memberIds) {
+    agentNs.to(`agent:${memberId}`).emit('internal:room_deleted', { id: roomId });
+  }
+  res.json({ ok: true });
+});
+
+app.get('/api/internal/rooms/:id/messages', requireAuth, (req, res) => {
+  const roomId = Number(req.params.id);
+  const isMember = db.prepare('SELECT 1 FROM internal_room_members WHERE room_id = ? AND agent_id = ?').get(roomId, req.agent.id);
+  if (!isMember) return res.status(403).json({ error: 'Không có quyền truy cập.' });
+
+  const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: 'Not found' });
+
+  const messages = db.prepare('SELECT * FROM internal_messages WHERE room_id = ? ORDER BY id ASC').all(roomId);
+  const maxId = messages.length > 0 ? messages[messages.length - 1].id : 0;
+  if (maxId > 0) {
+    db.prepare('UPDATE internal_room_members SET last_read_message_id = MAX(last_read_message_id, ?) WHERE room_id = ? AND agent_id = ?')
+      .run(maxId, roomId, req.agent.id);
+  }
+
+  res.json({ room: formatInternalRoom(room, req.agent.id), messages });
+});
+
+// Upload file / image / video (up to 50MB)
+app.post('/api/upload', requireAuth, express.raw({ type: '*/*', limit: '50mb' }), (req, res) => {
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({ error: 'Không có dữ liệu tệp.' });
+  }
+  const rawName = decodeURIComponent(String(req.headers['x-filename'] || 'file'));
+  const mime = String(req.headers['x-mimetype'] || 'application/octet-stream').toLowerCase();
+  const safeBase = path.basename(rawName).replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
+  const ext = path.extname(safeBase).slice(0, 12);
+  const storedName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+  const destPath = path.join(UPLOAD_DIR, storedName);
+
+  fs.writeFileSync(destPath, req.body);
+
+  let msgType = 'file';
+  if (mime.startsWith('image/')) msgType = 'image';
+  else if (mime.startsWith('video/')) msgType = 'video';
+
+  res.status(201).json({
+    url: `/uploads/${storedName}`,
+    name: path.basename(rawName),
+    mime,
+    size: req.body.length,
+    type: msgType
+  });
+});
+
+// Sticker pack API (list & custom upload)
+const STICKER_DIR = path.join(__dirname, 'public', 'stickers');
+if (!fs.existsSync(STICKER_DIR)) {
+  fs.mkdirSync(STICKER_DIR, { recursive: true });
+}
+
+app.get('/api/stickers', requireAuth, (req, res) => {
+  const allowedExts = new Set(['.webp', '.png', '.gif', '.jpg', '.jpeg']);
+  const files = fs.readdirSync(STICKER_DIR)
+    .filter(f => allowedExts.has(path.extname(f).toLowerCase()))
+    .sort();
+  res.json(files.map(f => ({
+    url: `/stickers/${f}`,
+    label: path.basename(f, path.extname(f)).replace(/^\d+-/, '').replace(/[_-]+/g, ' ')
+  })));
+});
+
+app.post('/api/stickers', requireAuth, express.raw({ type: '*/*', limit: '10mb' }), (req, res) => {
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({ error: 'Không có dữ liệu ảnh sticker.' });
+  }
+  const rawName = decodeURIComponent(String(req.headers['x-filename'] || 'sticker.png'));
+  const ext = path.extname(rawName).toLowerCase();
+  if (!['.webp', '.png', '.gif', '.jpg', '.jpeg'].includes(ext)) {
+    return res.status(400).json({ error: 'Chỉ hỗ trợ ảnh .png, .gif, .webp, .jpg.' });
+  }
+  const safeName = path.basename(rawName, ext).replace(/[^a-zA-Z0-9._-]/g, '_') || 'sticker';
+  const storedName = `${Date.now()}-${safeName}${ext}`;
+  fs.writeFileSync(path.join(STICKER_DIR, storedName), req.body);
+
+  const item = { url: `/stickers/${storedName}`, label: safeName.replace(/[_-]+/g, ' ') };
+  agentNs.emit('internal:stickers_updated');
+  res.status(201).json(item);
 });
 
 // ---------------- SOCKET.IO: AGENT NAMESPACE ----------------
@@ -193,14 +612,32 @@ agentNs.use((socket, next) => {
   const token = socket.handshake.auth && socket.handshake.auth.token;
   const payload = verifyToken(token);
   if (!payload) return next(new Error('Unauthorized'));
-  const agent = db.prepare('SELECT id, username, display_name, role FROM agents WHERE id = ?').get(payload.id);
+  const agent = db.prepare('SELECT id, username, display_name, role, permissions, created_at FROM agents WHERE id = ?').get(payload.id);
   if (!agent) return next(new Error('Unauthorized'));
-  socket.agent = agent;
+  socket.agent = formatAgentRow(agent);
   next();
 });
 
 agentNs.on('connection', (socket) => {
+  const currentAgentId = socket.agent.id;
+  socket.join(`agent:${currentAgentId}`);
+  if (!onlineAgents.has(currentAgentId)) {
+    onlineAgents.set(currentAgentId, new Set());
+  }
+  onlineAgents.get(currentAgentId).add(socket.id);
+  agentNs.emit('agent:online_list', getOnlineAgentIds());
+
+  socket.on('disconnect', () => {
+    const set = onlineAgents.get(currentAgentId);
+    if (set) {
+      set.delete(socket.id);
+      if (set.size === 0) onlineAgents.delete(currentAgentId);
+    }
+    agentNs.emit('agent:online_list', getOnlineAgentIds());
+  });
+
   socket.on('agent:message', ({ conversationId, content }) => {
+    if (!hasPermission(socket.agent, 'manage_inbox')) return;
     const id = Number(conversationId);
     const text = typeof content === 'string' ? content.trim() : '';
     if (!id || !text) return;
@@ -240,6 +677,80 @@ agentNs.on('connection', (socket) => {
     const updatedConv = formatConversation(db.prepare('SELECT * FROM conversations WHERE id = ?').get(id));
     if (updatedConv) {
       agentNs.emit('agent:conversation_updated', updatedConv);
+    }
+  });
+
+  // Internal Admin Chat events
+  socket.on('internal:message', ({ roomId, content, msgType, fileUrl, fileName, fileSize } = {}) => {
+    if (!hasPermission(socket.agent, 'manage_team')) return;
+    const id = Number(roomId);
+    const text = typeof content === 'string' ? content.trim() : '';
+    const allowedTypes = new Set(['text', 'image', 'video', 'file']);
+    const type = allowedTypes.has(msgType) ? msgType : 'text';
+    const cleanUrl = typeof fileUrl === 'string' ? fileUrl.trim() : '';
+    const cleanFileName = typeof fileName === 'string' ? fileName.trim() : '';
+    const cleanFileSize = Number(fileSize) || 0;
+
+    if (!id || (!text && !cleanUrl)) return;
+
+    const isMember = db.prepare('SELECT 1 FROM internal_room_members WHERE room_id = ? AND agent_id = ?').get(id, currentAgentId);
+    if (!isMember) return;
+
+    const now = new Date().toISOString();
+    const info = db.prepare(
+      'INSERT INTO internal_messages (room_id, sender_id, sender_name, content, msg_type, file_url, file_name, file_size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run(id, currentAgentId, socket.agent.display_name, text, type, cleanUrl, cleanFileName, cleanFileSize, now);
+
+    let previewText = text;
+    if (!previewText) {
+      if (type === 'image') previewText = '📷 Hình ảnh';
+      else if (type === 'video') previewText = '🎬 Video';
+      else previewText = `📎 ${cleanFileName || 'Tệp đính kèm'}`;
+    }
+
+    db.prepare('UPDATE internal_rooms SET last_message = ?, last_message_at = ? WHERE id = ?')
+      .run(`${socket.agent.display_name}: ${previewText}`, now, id);
+
+    db.prepare('UPDATE internal_room_members SET last_read_message_id = MAX(last_read_message_id, ?) WHERE room_id = ? AND agent_id = ?')
+      .run(info.lastInsertRowid, id, currentAgentId);
+
+    const message = db.prepare('SELECT * FROM internal_messages WHERE id = ?').get(info.lastInsertRowid);
+    const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(id);
+    const memberIds = getRoomMemberIds(id);
+
+    for (const memberId of memberIds) {
+      agentNs.to(`agent:${memberId}`).emit('internal:new_message', {
+        room: formatInternalRoom(room, memberId),
+        message
+      });
+    }
+  });
+
+  socket.on('internal:mark_read', ({ roomId } = {}) => {
+    const id = Number(roomId);
+    if (!id) return;
+    const maxRow = db.prepare('SELECT COALESCE(MAX(id), 0) AS maxId FROM internal_messages WHERE room_id = ?').get(id);
+    db.prepare('UPDATE internal_room_members SET last_read_message_id = MAX(last_read_message_id, ?) WHERE room_id = ? AND agent_id = ?')
+      .run(maxRow.maxId, id, currentAgentId);
+    const room = db.prepare('SELECT * FROM internal_rooms WHERE id = ?').get(id);
+    if (room) {
+      agentNs.to(`agent:${currentAgentId}`).emit('internal:room_updated', formatInternalRoom(room, currentAgentId));
+    }
+  });
+
+  socket.on('internal:typing', ({ roomId, isTyping } = {}) => {
+    const id = Number(roomId);
+    if (!id) return;
+    const memberIds = getRoomMemberIds(id);
+    if (!memberIds.includes(currentAgentId)) return;
+    for (const memberId of memberIds) {
+      if (memberId !== currentAgentId) {
+        agentNs.to(`agent:${memberId}`).emit('internal:typing', {
+          roomId: id,
+          isTyping: Boolean(isTyping),
+          senderName: socket.agent.display_name
+        });
+      }
     }
   });
 });

@@ -21,6 +21,7 @@ db.exec(`
     password_hash TEXT NOT NULL,
     display_name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'agent',
+    permissions TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -51,7 +52,98 @@ db.exec(`
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS internal_rooms (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL CHECK(type IN ('direct', 'group')),
+    name TEXT NOT NULL DEFAULT '',
+    direct_key TEXT UNIQUE,
+    created_by INTEGER,
+    last_message TEXT NOT NULL DEFAULT '',
+    last_message_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS internal_room_members (
+    room_id INTEGER NOT NULL,
+    agent_id INTEGER NOT NULL,
+    last_read_message_id INTEGER NOT NULL DEFAULT 0,
+    joined_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (room_id, agent_id),
+    FOREIGN KEY (room_id) REFERENCES internal_rooms(id) ON DELETE CASCADE,
+    FOREIGN KEY (agent_id) REFERENCES agents(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS internal_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id INTEGER NOT NULL,
+    sender_id INTEGER NOT NULL,
+    sender_name TEXT NOT NULL,
+    content TEXT NOT NULL,
+    msg_type TEXT NOT NULL DEFAULT 'text',
+    file_url TEXT NOT NULL DEFAULT '',
+    file_name TEXT NOT NULL DEFAULT '',
+    file_size INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (room_id) REFERENCES internal_rooms(id) ON DELETE CASCADE
+  );
 `);
+
+// Safe migration for existing internal_messages table
+const internalMsgCols = db.prepare('PRAGMA table_info(internal_messages)').all().map(c => c.name);
+if (!internalMsgCols.includes('msg_type')) {
+  db.exec(`ALTER TABLE internal_messages ADD COLUMN msg_type TEXT NOT NULL DEFAULT 'text'`);
+}
+if (!internalMsgCols.includes('file_url')) {
+  db.exec(`ALTER TABLE internal_messages ADD COLUMN file_url TEXT NOT NULL DEFAULT ''`);
+}
+if (!internalMsgCols.includes('file_name')) {
+  db.exec(`ALTER TABLE internal_messages ADD COLUMN file_name TEXT NOT NULL DEFAULT ''`);
+}
+if (!internalMsgCols.includes('file_size')) {
+  db.exec(`ALTER TABLE internal_messages ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0`);
+}
+
+// Safe migration for agents.permissions
+const agentCols = db.prepare('PRAGMA table_info(agents)').all().map(c => c.name);
+if (!agentCols.includes('permissions')) {
+  db.exec(`ALTER TABLE agents ADD COLUMN permissions TEXT NOT NULL DEFAULT '{}'`);
+}
+
+const DEFAULT_ADMIN_PERMS = {
+  manage_inbox: true,
+  delete_conversation: true,
+  manage_team: true,
+  manage_widget: true,
+  manage_accounts: true
+};
+
+const DEFAULT_AGENT_PERMS = {
+  manage_inbox: true,
+  delete_conversation: false,
+  manage_team: true,
+  manage_widget: false,
+  manage_accounts: false
+};
+
+function parseAgentPermissions(role, rawPermissions) {
+  if (role === 'admin') {
+    return { ...DEFAULT_ADMIN_PERMS };
+  }
+  let parsed = {};
+  if (typeof rawPermissions === 'string') {
+    try { parsed = JSON.parse(rawPermissions); } catch { parsed = {}; }
+  } else if (rawPermissions && typeof rawPermissions === 'object') {
+    parsed = rawPermissions;
+  }
+  const result = { ...DEFAULT_AGENT_PERMS };
+  for (const key of Object.keys(DEFAULT_AGENT_PERMS)) {
+    if (typeof parsed[key] === 'boolean') {
+      result[key] = parsed[key];
+    }
+  }
+  return result;
+}
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -148,5 +240,8 @@ module.exports = {
   verifyPassword,
   signToken,
   verifyToken,
-  getSettings
+  getSettings,
+  DEFAULT_ADMIN_PERMS,
+  DEFAULT_AGENT_PERMS,
+  parseAgentPermissions
 };

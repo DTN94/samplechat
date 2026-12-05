@@ -23,8 +23,152 @@
 
   const navBtns = document.querySelectorAll('.nav-btn[data-tab]');
   const tabInbox = document.getElementById('tabInbox');
+  const tabTeam = document.getElementById('tabTeam');
+  const tabAccounts = document.getElementById('tabAccounts');
   const tabSettings = document.getElementById('tabSettings');
   const totalUnreadBadge = document.getElementById('totalUnreadBadge');
+  const teamUnreadBadge = document.getElementById('teamUnreadBadge');
+
+  // Team Chat DOM
+  let agentsList = [];
+  let teamRooms = [];
+  let activeTeamRoomId = null;
+  let activeTeamMessages = [];
+  let teamSearchQuery = '';
+  let teamTypingTimeout = null;
+  let groupModalMode = 'create'; // 'create' | 'add'
+
+  const openGroupModalBtn = document.getElementById('openGroupModalBtn');
+  const teamSidebarTabs = document.getElementById('teamSidebarTabs');
+  const teamContactsCount = document.getElementById('teamContactsCount');
+  const teamMembersList = document.getElementById('teamMembersList');
+  const teamSearchInput = document.getElementById('teamSearchInput');
+  const teamRoomList = document.getElementById('teamRoomList');
+  let teamSidebarView = 'rooms'; // 'rooms' | 'contacts'
+  const teamChatEmpty = document.getElementById('teamChatEmpty');
+  const teamChatActive = document.getElementById('teamChatActive');
+  const teamMobileBackBtn = document.getElementById('teamMobileBackBtn');
+  const teamActiveAvatar = document.getElementById('teamActiveAvatar');
+  const teamActiveName = document.getElementById('teamActiveName');
+  const teamActiveTag = document.getElementById('teamActiveTag');
+  const teamActiveSub = document.getElementById('teamActiveSub');
+  const addGroupMemberBtn = document.getElementById('addGroupMemberBtn');
+  const deleteTeamRoomBtn = document.getElementById('deleteTeamRoomBtn');
+  const teamMessageList = document.getElementById('teamMessageList');
+  const teamTypingBar = document.getElementById('teamTypingBar');
+  const teamReplyInput = document.getElementById('teamReplyInput');
+  const teamSendBtn = document.getElementById('teamSendBtn');
+  const teamMentionPopup = document.getElementById('teamMentionPopup');
+  const teamEmojiPopup = document.getElementById('teamEmojiPopup');
+  const teamEmojiBtn = document.getElementById('teamEmojiBtn');
+  const teamEmojiBtn2 = document.getElementById('teamEmojiBtn2');
+  const teamLikeBtn = document.getElementById('teamLikeBtn');
+  const teamMediaBtn = document.getElementById('teamMediaBtn');
+  const teamFileBtn = document.getElementById('teamFileBtn');
+  const teamMediaInput = document.getElementById('teamMediaInput');
+  const teamFileInput = document.getElementById('teamFileInput');
+  const teamMentionBtn = document.getElementById('teamMentionBtn');
+  const teamUploadStatus = document.getElementById('teamUploadStatus');
+  const toggleTeamInfoBtn = document.getElementById('toggleTeamInfoBtn');
+  const teamInfoPanel = document.getElementById('teamInfoPanel');
+  const closeTeamInfoBtn = document.getElementById('closeTeamInfoBtn');
+  const tipTitle = document.getElementById('tipTitle');
+  const tipAvatarWrap = document.getElementById('tipAvatarWrap');
+  const tipRoomName = document.getElementById('tipRoomName');
+  const tipRenameBtn = document.getElementById('tipRenameBtn');
+  const tipMuteBtn = document.getElementById('tipMuteBtn');
+  const tipMuteIcon = document.getElementById('tipMuteIcon');
+  const tipMuteLabel = document.getElementById('tipMuteLabel');
+  const tipPinBtn = document.getElementById('tipPinBtn');
+  const tipPinLabel = document.getElementById('tipPinLabel');
+  const tipAddMemberBtn = document.getElementById('tipAddMemberBtn');
+  const tipDeleteGroupBtn = document.getElementById('tipDeleteGroupBtn');
+  const tipMembersSection = document.getElementById('tipMembersSection');
+  const tipMembersSummary = document.getElementById('tipMembersSummary');
+  const tipMembersList = document.getElementById('tipMembersList');
+  const tipMediaCount = document.getElementById('tipMediaCount');
+  const tipMediaGrid = document.getElementById('tipMediaGrid');
+  const tipFilesCount = document.getElementById('tipFilesCount');
+  const tipFilesList = document.getElementById('tipFilesList');
+  const tipLinksCount = document.getElementById('tipLinksCount');
+  const tipLinksList = document.getElementById('tipLinksList');
+
+  let teamInfoOpen = window.innerWidth > 1024;
+  let pinnedRoomIds = new Set(JSON.parse(localStorage.getItem('samplechat_pinned_rooms') || '[]'));
+  let mutedRoomIds = new Set(JSON.parse(localStorage.getItem('samplechat_muted_rooms') || '[]'));
+
+  let mentionMatches = [];
+  let mentionActiveIdx = 0;
+  let mentionStartPos = -1;
+
+  // Accounts DOM
+  const createAccountCard = document.getElementById('createAccountCard');
+  const createAccountForm = document.getElementById('createAccountForm');
+  const newAccUsername = document.getElementById('newAccUsername');
+  const newAccDisplayName = document.getElementById('newAccDisplayName');
+  const newAccPassword = document.getElementById('newAccPassword');
+  const newAccRole = document.getElementById('newAccRole');
+  const newAccRoleCards = document.getElementById('newAccRoleCards');
+  const newAccPermSummary = document.getElementById('newAccPermSummary');
+  const newAccPermGrid = document.getElementById('newAccPermGrid');
+  const createAccountError = document.getElementById('createAccountError');
+  const createAccountOk = document.getElementById('createAccountOk');
+  const accountsCount = document.getElementById('accountsCount');
+  const accountsSearchInput = document.getElementById('accountsSearchInput');
+  const accountsRoleFilter = document.getElementById('accountsRoleFilter');
+  const accountsList = document.getElementById('accountsList');
+
+  // Permission Modal DOM
+  const permModal = document.getElementById('permModal');
+  const permModalTitle = document.getElementById('permModalTitle');
+  const closePermModalBtn = document.getElementById('closePermModalBtn');
+  const cancelPermModalBtn = document.getElementById('cancelPermModalBtn');
+  const permModalForm = document.getElementById('permModalForm');
+  const permModalRole = document.getElementById('permModalRole');
+  const permModalRoleCards = document.getElementById('permModalRoleCards');
+  const permModalSummary = document.getElementById('permModalSummary');
+  const permModalGrid = document.getElementById('permModalGrid');
+  const permModalError = document.getElementById('permModalError');
+  let editingPermAgentId = null;
+
+  // Edit Account Info Modal DOM
+  const editAccountModal = document.getElementById('editAccountModal');
+  const editAccountTitle = document.getElementById('editAccountTitle');
+  const closeEditAccountBtn = document.getElementById('closeEditAccountBtn');
+  const cancelEditAccountBtn = document.getElementById('cancelEditAccountBtn');
+  const editAccountForm = document.getElementById('editAccountForm');
+  const editAccUsername = document.getElementById('editAccUsername');
+  const editAccDisplayName = document.getElementById('editAccDisplayName');
+  const editAccPassword = document.getElementById('editAccPassword');
+  const editAccountError = document.getElementById('editAccountError');
+  let editingInfoAgentId = null;
+
+  // My Profile Modal DOM
+  const openProfileBtn = document.getElementById('openProfileBtn');
+  const profileModal = document.getElementById('profileModal');
+  const closeProfileModalBtn = document.getElementById('closeProfileModalBtn');
+  const cancelProfileModalBtn = document.getElementById('cancelProfileModalBtn');
+  const profileModalForm = document.getElementById('profileModalForm');
+  const profileUsername = document.getElementById('profileUsername');
+  const profileDisplayName = document.getElementById('profileDisplayName');
+  const profileCurrentPass = document.getElementById('profileCurrentPass');
+  const profileNewPass = document.getElementById('profileNewPass');
+  const profileModalError = document.getElementById('profileModalError');
+
+  // Group Modal DOM
+  const groupModal = document.getElementById('groupModal');
+  const groupModalTitle = document.getElementById('groupModalTitle');
+  const closeGroupModalBtn = document.getElementById('closeGroupModalBtn');
+  const cancelGroupModalBtn = document.getElementById('cancelGroupModalBtn');
+  const groupModalForm = document.getElementById('groupModalForm');
+  const groupNameWrap = document.getElementById('groupNameWrap');
+  const groupNameInput = document.getElementById('groupNameInput');
+  const groupMemberSearch = document.getElementById('groupMemberSearch');
+  const groupSelectedCount = document.getElementById('groupSelectedCount');
+  const groupMembersCheckList = document.getElementById('groupMembersCheckList');
+  const groupModalError = document.getElementById('groupModalError');
+  const submitGroupModalBtn = document.getElementById('submitGroupModalBtn');
+  let selectedGroupMemberIds = new Set();
 
   const searchInput = document.getElementById('searchInput');
   const filterBtns = document.querySelectorAll('.filter-btn');
@@ -64,8 +208,6 @@
   const infoStatus = document.getElementById('infoStatus');
   const infoCreated = document.getElementById('infoCreated');
 
-  const embedCodeText = document.getElementById('embedCodeText');
-  const copyEmbedBtn = document.getElementById('copyEmbedBtn');
   const settingsForm = document.getElementById('settingsForm');
   const setWidgetTitle = document.getElementById('setWidgetTitle');
   const setWelcomeMsg = document.getElementById('setWelcomeMsg');
@@ -87,14 +229,56 @@
     return data;
   }
 
+  const PERM_LABELS = {
+    manage_inbox: 'Hộp thư',
+    delete_conversation: 'Xoá chat',
+    manage_team: 'Nội bộ',
+    manage_widget: 'Widget',
+    manage_accounts: 'Tài khoản'
+  };
+
+  function hasPerm(key) {
+    if (!agent) return false;
+    if (agent.role === 'admin') return true;
+    return Boolean(agent.permissions && agent.permissions[key]);
+  }
+
+  function applyPermissionsUI() {
+    const tabMap = {
+      inbox: hasPerm('manage_inbox'),
+      team: hasPerm('manage_team'),
+      accounts: hasPerm('manage_accounts'),
+      settings: hasPerm('manage_widget')
+    };
+
+    let firstVisibleBtn = null;
+    let activeStillVisible = false;
+    navBtns.forEach(btn => {
+      const allowed = Boolean(tabMap[btn.dataset.tab]);
+      btn.style.display = allowed ? 'flex' : 'none';
+      if (allowed && !firstVisibleBtn) firstVisibleBtn = btn;
+      if (allowed && btn.classList.contains('active')) activeStillVisible = true;
+    });
+
+    if (!activeStillVisible && firstVisibleBtn) {
+      firstVisibleBtn.click();
+    }
+
+    deleteConvBtn.style.display = hasPerm('delete_conversation') ? 'inline-block' : 'none';
+    createAccountCard.style.display = hasPerm('manage_accounts') ? 'block' : 'none';
+  }
+
   function showApp() {
     loginScreen.style.display = 'none';
     appShell.style.display = 'flex';
     agentDisplay.textContent = agent.display_name || agent.username;
-    embedCodeText.textContent = `<script src="${window.location.origin}/widget.js"><\/script>`;
+    applyPermissionsUI();
     connectSocket();
-    loadConversations();
-    loadSettings();
+    if (hasPerm('manage_inbox')) loadConversations();
+    if (hasPerm('manage_widget')) loadSettings();
+    loadAgents();
+    if (hasPerm('manage_team')) loadTeamRooms();
+    loadStickers();
   }
 
   function logout() {
@@ -151,7 +335,15 @@
       btn.classList.add('active');
       const tab = btn.dataset.tab;
       tabInbox.style.display = tab === 'inbox' ? 'flex' : 'none';
+      tabTeam.style.display = tab === 'team' ? 'flex' : 'none';
+      tabAccounts.style.display = tab === 'accounts' ? 'block' : 'none';
       tabSettings.style.display = tab === 'settings' ? 'block' : 'none';
+      if (tab === 'team') {
+        loadAgents();
+        loadTeamRooms();
+      } else if (tab === 'accounts') {
+        loadAgents();
+      }
     });
   });
 
@@ -200,6 +392,80 @@
     socket.on('agent:visitor_typing', ({ conversationId, isTyping }) => {
       if (activeConvId === conversationId) {
         visitorTypingBar.style.display = isTyping ? 'block' : 'none';
+      }
+    });
+
+    // Online agents & internal chat events
+    socket.on('agent:online_list', (onlineIds) => {
+      const set = new Set(onlineIds || []);
+      agentsList = agentsList.map(a => ({ ...a, online: set.has(a.id) }));
+      teamRooms = teamRooms.map(r => ({
+        ...r,
+        members: (r.members || []).map(m => ({ ...m, online: set.has(m.id) }))
+      }));
+      renderTeamMembers();
+      renderTeamRooms();
+      renderAccounts();
+      if (activeTeamRoomId) {
+        const current = teamRooms.find(r => r.id === activeTeamRoomId);
+        if (current) updateTeamActiveHeader(current);
+      }
+    });
+
+    socket.on('agent:accounts_changed', () => {
+      loadAgents();
+      loadTeamRooms();
+    });
+
+    socket.on('internal:stickers_updated', () => {
+      loadStickers();
+    });
+
+    socket.on('agent:self_updated', (updatedSelf) => {
+      if (updatedSelf && agent && updatedSelf.id === agent.id) {
+        agent = updatedSelf;
+        agentDisplay.textContent = agent.display_name || agent.username;
+        applyPermissionsUI();
+      }
+    });
+
+    socket.on('internal:room_updated', (room) => {
+      upsertTeamRoom(room);
+    });
+
+    socket.on('internal:room_deleted', ({ id }) => {
+      teamRooms = teamRooms.filter(r => r.id !== id);
+      if (activeTeamRoomId === id) {
+        activeTeamRoomId = null;
+        renderTeamActiveChat();
+      }
+      renderTeamRooms();
+    });
+
+    socket.on('internal:new_message', ({ room, message }) => {
+      upsertTeamRoom(room);
+      if (activeTeamRoomId === room.id) {
+        if (!activeTeamMessages.some(m => m.id === message.id)) {
+          activeTeamMessages.push(message);
+          renderTeamMessages();
+        }
+        if (message.sender_id !== agent.id) {
+          socket.emit('internal:mark_read', { roomId: room.id });
+        }
+      }
+      if (message.sender_id !== agent.id && !mutedRoomIds.has(room.id)) {
+        playNotifySound();
+        const isViewingTeam = tabTeam.style.display !== 'none' && activeTeamRoomId === room.id;
+        if (!isViewingTeam) {
+          showTeamToast(room, message);
+        }
+      }
+    });
+
+    socket.on('internal:typing', ({ roomId, isTyping, senderName }) => {
+      if (activeTeamRoomId === roomId) {
+        teamTypingBar.textContent = `${senderName} đang nhập tin nhắn...`;
+        teamTypingBar.style.display = isTyping ? 'block' : 'none';
       }
     });
   }
@@ -459,12 +725,6 @@
     setTimeout(() => { settingsSavedMsg.style.display = 'none'; }, 3000);
   });
 
-  copyEmbedBtn.onclick = async () => {
-    await navigator.clipboard.writeText(embedCodeText.textContent);
-    copyEmbedBtn.textContent = 'Đã chép!';
-    setTimeout(() => { copyEmbedBtn.textContent = 'Sao chép'; }, 2000);
-  };
-
   // Mobile & Notification controls
   mobileBackBtn.onclick = () => {
     appShell.classList.remove('mobile-chat-open');
@@ -475,19 +735,22 @@
     visitorPanel.classList.toggle('mobile-show');
   };
 
+  const BELL_ON_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+  const BELL_OFF_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
   function updateNotifyBtnUI() {
     if (!('Notification' in window)) {
       notifyToggleBtn.style.display = 'none';
       return;
     }
     if (Notification.permission === 'granted') {
-      notifyIcon.textContent = '🔔';
+      notifyIcon.innerHTML = BELL_ON_SVG;
       notifyLabel.textContent = 'Đã bật';
     } else if (Notification.permission === 'denied') {
-      notifyIcon.textContent = '🔕';
+      notifyIcon.innerHTML = BELL_OFF_SVG;
       notifyLabel.textContent = 'Bị chặn';
     } else {
-      notifyIcon.textContent = '🔔';
+      notifyIcon.innerHTML = BELL_ON_SVG;
       notifyLabel.textContent = 'Thông báo';
     }
   }
@@ -528,19 +791,18 @@
     toastTitle.textContent = `Tin nhắn mới từ ${conv.visitor_name}`;
     toastMsg.textContent = msg.content;
     toastBanner.style.display = 'flex';
+    toastBanner.onclick = () => {
+      toastBanner.style.display = 'none';
+      if (toastConvId) {
+        document.querySelector('.nav-btn[data-tab="inbox"]').click();
+        selectConversation(toastConvId);
+      }
+    };
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastBanner.style.display = 'none';
     }, 5000);
   }
-
-  toastBanner.onclick = () => {
-    toastBanner.style.display = 'none';
-    if (toastConvId) {
-      document.querySelector('.nav-btn[data-tab="inbox"]').click();
-      selectConversation(toastConvId);
-    }
-  };
 
   function showBrowserNotification(conv, msg) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -564,4 +826,1425 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
+
+  // ---------------- TEAM CHAT & ADMIN ACCOUNTS ----------------
+
+  async function loadAgents() {
+    try {
+      agentsList = await api('/api/agents');
+      renderTeamMembers();
+      renderAccounts();
+    } catch (_) {}
+  }
+
+  async function loadTeamRooms() {
+    try {
+      teamRooms = await api('/api/internal/rooms');
+      renderTeamRooms();
+    } catch (_) {}
+  }
+
+  function getRoomDisplayInfo(room) {
+    if (!room) return { name: '', initial: 'A', online: false, sub: '' };
+    if (room.type === 'group') {
+      const names = (room.members || []).map(m => m.display_name).join(', ');
+      return {
+        name: room.name || 'Nhóm chat',
+        initial: '👥',
+        online: (room.members || []).some(m => m.id !== agent.id && m.online),
+        sub: `${(room.members || []).length} thành viên: ${names}`
+      };
+    }
+    const other = (room.members || []).find(m => m.id !== agent.id) || (room.members || [])[0];
+    const name = other ? other.display_name : 'Admin';
+    return {
+      name,
+      initial: name.charAt(0).toUpperCase(),
+      online: Boolean(other && other.online),
+      sub: other ? `@${other.username} • ${other.role === 'admin' ? 'Admin' : 'Nhân viên'}` : ''
+    };
+  }
+
+  function upsertTeamRoom(room) {
+    if (!room) return;
+    const idx = teamRooms.findIndex(r => r.id === room.id);
+    if (idx >= 0) {
+      teamRooms[idx] = room;
+    } else {
+      teamRooms.unshift(room);
+    }
+    teamRooms.sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at));
+    renderTeamRooms();
+    if (activeTeamRoomId === room.id) {
+      updateTeamActiveHeader(room);
+    }
+  }
+
+  function setTeamSidebarView(view) {
+    teamSidebarView = view;
+    if (teamSidebarTabs) {
+      teamSidebarTabs.querySelectorAll('.filter-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.teamView === view);
+      });
+    }
+    teamRoomList.style.display = view === 'rooms' ? 'block' : 'none';
+    teamMembersList.style.display = view === 'contacts' ? 'block' : 'none';
+  }
+
+  if (teamSidebarTabs) {
+    teamSidebarTabs.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => setTeamSidebarView(btn.dataset.teamView));
+    });
+  }
+
+  function renderTeamMembers() {
+    const others = agentsList
+      .filter(a => a.id !== agent.id)
+      .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)) || (a.display_name || '').localeCompare(b.display_name || ''));
+
+    if (teamContactsCount) teamContactsCount.textContent = String(others.length);
+
+    const q = teamSearchQuery.trim().toLowerCase();
+    const filtered = others.filter(a =>
+      !q || (a.display_name || '').toLowerCase().includes(q) || (a.username || '').toLowerCase().includes(q)
+    );
+
+    if (filtered.length === 0) {
+      teamMembersList.innerHTML = `<div style="padding:24px;text-align:center;color:#9ca3af;font-size:13px;">${others.length === 0 ? 'Chưa có thành viên nào khác' : 'Không tìm thấy thành viên phù hợp'}</div>`;
+      return;
+    }
+
+    teamMembersList.innerHTML = '';
+    filtered.forEach(a => {
+      const item = document.createElement('div');
+      item.className = 'conv-item';
+      item.onclick = () => openDirectChat(a.id);
+      const roleLabel = a.role === 'admin' ? 'Admin' : 'Nhân viên';
+      item.innerHTML = `
+        <div class="conv-avatar">
+          ${escapeHtml((a.display_name || a.username).charAt(0).toUpperCase())}
+          <span class="online-dot ${a.online ? 'on' : ''}"></span>
+        </div>
+        <div class="conv-body">
+          <div class="conv-top">
+            <span class="conv-name">${escapeHtml(a.display_name)}</span>
+            <span class="role-badge ${a.role === 'admin' ? 'admin' : 'agent'}">${roleLabel}</span>
+          </div>
+          <div class="conv-bottom">
+            <span class="conv-preview">@${escapeHtml(a.username)} • ${a.online ? 'Đang online' : 'Offline'}</span>
+          </div>
+        </div>
+      `;
+      teamMembersList.appendChild(item);
+    });
+  }
+
+  function renderTeamRooms() {
+    const totalTeamUnread = teamRooms.reduce((sum, r) => sum + (r.unread_count || 0), 0);
+    teamUnreadBadge.textContent = totalTeamUnread > 99 ? '99+' : String(totalTeamUnread);
+    teamUnreadBadge.style.display = totalTeamUnread > 0 ? 'flex' : 'none';
+
+    const q = teamSearchQuery.trim().toLowerCase();
+    const filtered = teamRooms.filter(r => {
+      if (r.type === 'direct' && !(r.last_message && r.last_message.trim())) return false;
+      if (!q) return true;
+      const info = getRoomDisplayInfo(r);
+      return info.name.toLowerCase().includes(q) || (r.last_message || '').toLowerCase().includes(q);
+    }).sort((a, b) => {
+      const pa = pinnedRoomIds.has(a.id) ? 1 : 0;
+      const pb = pinnedRoomIds.has(b.id) ? 1 : 0;
+      if (pa !== pb) return pb - pa;
+      return new Date(b.last_message_at) - new Date(a.last_message_at);
+    });
+
+    if (filtered.length === 0) {
+      teamRoomList.innerHTML = '<div style="padding:24px;text-align:center;color:#9ca3af;font-size:13px;">Chưa có cuộc trò chuyện nội bộ nào</div>';
+      return;
+    }
+
+    teamRoomList.innerHTML = '';
+    filtered.forEach(room => {
+      const info = getRoomDisplayInfo(room);
+      const isPinned = pinnedRoomIds.has(room.id);
+      const isMuted = mutedRoomIds.has(room.id);
+      const item = document.createElement('div');
+      item.className = `conv-item ${room.id === activeTeamRoomId ? 'active' : ''}`;
+      item.onclick = () => selectTeamRoom(room.id);
+      item.innerHTML = `
+        <div class="conv-avatar">
+          ${escapeHtml(info.initial)}
+          <span class="online-dot ${info.online ? 'on' : ''}"></span>
+        </div>
+        <div class="conv-body">
+          <div class="conv-top">
+            <span class="conv-name">${isPinned ? '📌 ' : ''}${escapeHtml(info.name)}${isMuted ? ' 🔕' : ''}</span>
+            <span class="conv-time">${formatShortTime(room.last_message_at)}</span>
+          </div>
+          <div class="conv-bottom">
+            <span class="conv-preview">${escapeHtml(room.last_message || (room.type === 'group' ? 'Nhóm chat mới' : 'Bắt đầu trò chuyện...'))}</span>
+            ${room.unread_count > 0 ? `<span class="conv-unread">${room.unread_count}</span>` : ''}
+          </div>
+        </div>
+      `;
+      teamRoomList.appendChild(item);
+    });
+  }
+
+  async function openDirectChat(targetAgentId) {
+    const room = await api('/api/internal/rooms/direct', {
+      method: 'POST',
+      body: JSON.stringify({ targetAgentId })
+    });
+    upsertTeamRoom(room);
+    document.querySelector('.nav-btn[data-tab="team"]').click();
+    setTeamSidebarView('rooms');
+    await selectTeamRoom(room.id);
+  }
+
+  async function selectTeamRoom(roomId) {
+    activeTeamRoomId = roomId;
+    teamTypingBar.style.display = 'none';
+    appShell.classList.add('mobile-team-open');
+    renderTeamRooms();
+
+    const data = await api(`/api/internal/rooms/${roomId}/messages`);
+    activeTeamMessages = data.messages || [];
+    upsertTeamRoom(data.room);
+    renderTeamActiveChat(data.room);
+  }
+
+  function updateTeamActiveHeader(room) {
+    if (!room) return;
+    const info = getRoomDisplayInfo(room);
+    teamActiveAvatar.textContent = info.initial;
+    teamActiveName.textContent = info.name;
+    teamActiveTag.textContent = room.type === 'group' ? 'Nhóm' : (info.online ? 'Online' : 'Offline');
+    teamActiveTag.className = `status-tag ${room.type === 'group' || info.online ? 'online' : 'offline'}`;
+    teamActiveSub.textContent = info.sub;
+    teamReplyInput.placeholder = `Nhập @, tin nhắn tới ${info.name}`;
+
+    const isGroup = room.type === 'group';
+    addGroupMemberBtn.style.display = isGroup ? 'flex' : 'none';
+    deleteTeamRoomBtn.style.display = isGroup && (agent.role === 'admin' || room.created_by === agent.id) ? 'inline-block' : 'none';
+    renderTeamInfoPanel(room);
+  }
+
+  function renderTeamActiveChat(room) {
+    if (!activeTeamRoomId) {
+      teamChatEmpty.style.display = 'flex';
+      teamChatActive.style.display = 'none';
+      teamInfoPanel.style.display = 'none';
+      return;
+    }
+    teamChatEmpty.style.display = 'none';
+    teamChatActive.style.display = 'flex';
+    const target = room || teamRooms.find(r => r.id === activeTeamRoomId);
+    updateTeamActiveHeader(target);
+    renderTeamMessages();
+    renderTeamInfoPanel(target);
+  }
+
+  function saveRoomPrefs() {
+    localStorage.setItem('samplechat_pinned_rooms', JSON.stringify(Array.from(pinnedRoomIds)));
+    localStorage.setItem('samplechat_muted_rooms', JSON.stringify(Array.from(mutedRoomIds)));
+  }
+
+  function renderTeamInfoPanel(room) {
+    if (!activeTeamRoomId || !room || !teamInfoOpen) {
+      teamInfoPanel.style.display = 'none';
+      toggleTeamInfoBtn.classList.remove('active');
+      return;
+    }
+    teamInfoPanel.style.display = 'flex';
+    toggleTeamInfoBtn.classList.add('active');
+
+    const isGroup = room.type === 'group';
+    const info = getRoomDisplayInfo(room);
+    tipTitle.textContent = isGroup ? 'Thông tin nhóm' : 'Thông tin hội thoại';
+    tipRoomName.textContent = info.name;
+    tipRenameBtn.style.display = isGroup ? 'inline-flex' : 'none';
+    tipAddMemberBtn.style.display = isGroup ? 'flex' : 'none';
+    tipDeleteGroupBtn.style.display = isGroup && (agent.role === 'admin' || room.created_by === agent.id) ? 'flex' : 'none';
+    tipMembersSection.style.display = isGroup ? 'block' : 'none';
+
+    // Avatar collage for groups, single avatar for 1-1
+    if (isGroup) {
+      const members = (room.members || []).slice(0, 4);
+      tipAvatarWrap.innerHTML = `<div class="tip-collage">${members.map(m =>
+        `<div class="tip-collage-item">${escapeHtml((m.display_name || m.username).charAt(0).toUpperCase())}</div>`
+      ).join('')}</div>`;
+    } else {
+      tipAvatarWrap.innerHTML = `<div class="tip-single-avatar">${escapeHtml(info.initial)}</div>`;
+    }
+
+    // Mute & Pin state
+    const isMuted = mutedRoomIds.has(room.id);
+    tipMuteBtn.classList.toggle('active', isMuted);
+    tipMuteIcon.innerHTML = isMuted
+      ? '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+    tipMuteLabel.textContent = isMuted ? 'Bật thông báo' : 'Tắt thông báo';
+
+    const isPinned = pinnedRoomIds.has(room.id);
+    tipPinBtn.classList.toggle('active', isPinned);
+    tipPinLabel.textContent = isPinned ? 'Bỏ ghim' : 'Ghim hội thoại';
+
+    // Members list
+    if (isGroup) {
+      const members = room.members || [];
+      tipMembersSummary.innerHTML = `👥 <span>${members.length} thành viên</span>`;
+      tipMembersList.innerHTML = '';
+      const canKick = agent.role === 'admin' || room.created_by === agent.id;
+      members.forEach(m => {
+        const mRow = document.createElement('div');
+        mRow.className = 'tip-member-row';
+        const isMe = m.id === agent.id;
+        mRow.innerHTML = `
+          <div class="tip-member-left">
+            <div class="conv-avatar" style="width:28px;height:28px;font-size:11.5px;">
+              ${escapeHtml((m.display_name || m.username).charAt(0).toUpperCase())}
+              <span class="online-dot ${m.online ? 'on' : ''}"></span>
+            </div>
+            <div style="min-width:0;">
+              <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.display_name)}${isMe ? ' (Bạn)' : ''}</div>
+              <div style="font-size:11px;color:#6b7280;">@${escapeHtml(m.username)}</div>
+            </div>
+          </div>
+          ${canKick && !isMe ? `<button type="button" class="tip-member-kick" title="Mời khỏi nhóm">✕</button>` : ''}
+        `;
+        const kickBtn = mRow.querySelector('.tip-member-kick');
+        if (kickBtn) {
+          kickBtn.onclick = async () => {
+            if (!confirm(`Xoá ${m.display_name} khỏi nhóm?`)) return;
+            await api(`/api/internal/rooms/${room.id}/members/${m.id}`, { method: 'DELETE' });
+          };
+        }
+        tipMembersList.appendChild(mRow);
+      });
+    }
+
+    // Extract Media (images & videos excluding stickers), Files, and Links from activeTeamMessages
+    const mediaMsgs = activeTeamMessages.filter(m =>
+      (m.msg_type === 'image' || m.msg_type === 'video') && m.file_url && !m.file_url.startsWith('/stickers/')
+    ).reverse();
+    tipMediaCount.textContent = mediaMsgs.length ? `(${mediaMsgs.length})` : '';
+    if (mediaMsgs.length === 0) {
+      tipMediaGrid.style.display = 'block';
+      tipMediaGrid.innerHTML = '<div class="tip-empty-note">Chưa có Ảnh/Video nào trong hội thoại</div>';
+    } else {
+      tipMediaGrid.style.display = 'grid';
+      tipMediaGrid.innerHTML = '';
+      mediaMsgs.slice(0, 9).forEach(m => {
+        if (m.msg_type === 'image') {
+          const img = document.createElement('img');
+          img.className = 'tip-media-thumb';
+          img.src = m.file_url;
+          img.alt = m.file_name || 'Ảnh';
+          img.onclick = () => window.open(m.file_url, '_blank');
+          tipMediaGrid.appendChild(img);
+        } else {
+          const vid = document.createElement('video');
+          vid.className = 'tip-media-thumb';
+          vid.src = m.file_url;
+          vid.onclick = () => window.open(m.file_url, '_blank');
+          tipMediaGrid.appendChild(vid);
+        }
+      });
+    }
+
+    const fileMsgs = activeTeamMessages.filter(m => m.msg_type === 'file' && m.file_url).reverse();
+    tipFilesCount.textContent = fileMsgs.length ? `(${fileMsgs.length})` : '';
+    if (fileMsgs.length === 0) {
+      tipFilesList.innerHTML = '<div class="tip-empty-note">Chưa có File nào được gửi</div>';
+    } else {
+      tipFilesList.innerHTML = '';
+      fileMsgs.slice(0, 10).forEach(m => {
+        const a = document.createElement('a');
+        a.className = 'tip-link-item';
+        a.href = m.file_url;
+        a.download = m.file_name || 'file';
+        a.target = '_blank';
+        a.innerHTML = `<span>📄</span><span class="tip-link-text">${escapeHtml(m.file_name || 'Tệp đính kèm')}</span><small style="color:#6b7280;">${formatFileSize(m.file_size)}</small>`;
+        tipFilesList.appendChild(a);
+      });
+    }
+
+    const extractedLinks = [];
+    const urlRegex = /https?:\/\/[^\s<>"']+/gi;
+    [...activeTeamMessages].reverse().forEach(m => {
+      const matches = (m.content || '').match(urlRegex);
+      if (matches) matches.forEach(u => extractedLinks.push(u));
+    });
+    tipLinksCount.textContent = extractedLinks.length ? `(${extractedLinks.length})` : '';
+    if (extractedLinks.length === 0) {
+      tipLinksList.innerHTML = '<div class="tip-empty-note">Chưa có Link nào được chia sẻ</div>';
+    } else {
+      tipLinksList.innerHTML = '';
+      extractedLinks.slice(0, 10).forEach(url => {
+        const a = document.createElement('a');
+        a.className = 'tip-link-item';
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.innerHTML = `<span>🔗</span><span class="tip-link-text">${escapeHtml(url)}</span>`;
+        tipLinksList.appendChild(a);
+      });
+    }
+  }
+
+  toggleTeamInfoBtn.onclick = () => {
+    teamInfoOpen = !teamInfoOpen;
+    const room = teamRooms.find(r => r.id === activeTeamRoomId);
+    renderTeamInfoPanel(room);
+  };
+  closeTeamInfoBtn.onclick = () => {
+    teamInfoOpen = false;
+    renderTeamInfoPanel(null);
+  };
+
+  tipMuteBtn.onclick = () => {
+    if (!activeTeamRoomId) return;
+    if (mutedRoomIds.has(activeTeamRoomId)) mutedRoomIds.delete(activeTeamRoomId);
+    else mutedRoomIds.add(activeTeamRoomId);
+    saveRoomPrefs();
+    renderTeamRooms();
+    renderTeamInfoPanel(teamRooms.find(r => r.id === activeTeamRoomId));
+  };
+
+  tipPinBtn.onclick = () => {
+    if (!activeTeamRoomId) return;
+    if (pinnedRoomIds.has(activeTeamRoomId)) pinnedRoomIds.delete(activeTeamRoomId);
+    else pinnedRoomIds.add(activeTeamRoomId);
+    saveRoomPrefs();
+    renderTeamRooms();
+    renderTeamInfoPanel(teamRooms.find(r => r.id === activeTeamRoomId));
+  };
+
+  tipAddMemberBtn.onclick = () => openGroupModal('add');
+  tipDeleteGroupBtn.onclick = () => deleteTeamRoomBtn.click();
+
+  tipRenameBtn.onclick = async () => {
+    const room = teamRooms.find(r => r.id === activeTeamRoomId);
+    if (!room || room.type !== 'group') return;
+    const newName = prompt('Nhập tên nhóm mới:', room.name || '');
+    if (!newName || !newName.trim() || newName.trim() === room.name) return;
+    try {
+      const updated = await api(`/api/internal/rooms/${room.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: newName.trim() })
+      });
+      upsertTeamRoom(updated);
+      renderTeamInfoPanel(updated);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  document.querySelectorAll('.tip-section-header').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.closest('.tip-section').classList.toggle('collapsed');
+    });
+  });
+
+  function formatFileSize(bytes) {
+    if (!bytes) return '0 B';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function formatTeamMessageText(text) {
+    const escaped = escapeHtml(text || '');
+    return escaped.replace(/@([^\s@<>"']+)/g, '<span class="mention-tag">@$1</span>');
+  }
+
+  function renderTeamMessages() {
+    teamMessageList.innerHTML = '';
+    activeTeamMessages.forEach(m => {
+      const isMine = m.sender_id === agent.id;
+      const div = document.createElement('div');
+      const isSticker = m.msg_type === 'image' && m.file_url && m.file_url.startsWith('/stickers/');
+      div.className = `msg-item ${isMine ? 'agent' : 'visitor'}${isSticker ? ' is-sticker' : ''}`;
+      const time = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      let bodyHtml = '';
+      if (isSticker) {
+        bodyHtml += `<img class="msg-sticker-img" src="${escapeHtml(m.file_url)}" alt="${escapeHtml(m.file_name || 'Sticker')}" />`;
+      } else if (m.msg_type === 'image' && m.file_url) {
+        bodyHtml += `<img class="msg-media-img" src="${escapeHtml(m.file_url)}" alt="${escapeHtml(m.file_name || 'Ảnh')}" onclick="window.open('${escapeHtml(m.file_url)}','_blank')" />`;
+      } else if (m.msg_type === 'video' && m.file_url) {
+        bodyHtml += `<video class="msg-media-video" src="${escapeHtml(m.file_url)}" controls playsinline></video>`;
+      } else if (m.msg_type === 'file' && m.file_url) {
+        bodyHtml += `
+          <a class="msg-file-card" href="${escapeHtml(m.file_url)}" download="${escapeHtml(m.file_name || 'file')}" target="_blank">
+            <span class="msg-file-icon">📄</span>
+            <div class="msg-file-info">
+              <div class="msg-file-name">${escapeHtml(m.file_name || 'Tệp đính kèm')}</div>
+              <div class="msg-file-size">${formatFileSize(m.file_size)}</div>
+            </div>
+          </a>
+        `;
+      }
+      if (m.content) {
+        const trimmed = m.content.trim();
+        const isEmojiOnly = /^(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]+)$/u.test(trimmed) && [...trimmed].length <= 4;
+        bodyHtml += `<div class="zalo-msg-text${isEmojiOnly ? ' emoji-only' : ''}">${formatTeamMessageText(m.content)}</div>`;
+      }
+
+      const avatarHtml = !isMine
+        ? `<div class="zalo-msg-avatar">${escapeHtml((m.sender_name || 'A').charAt(0).toUpperCase())}</div>`
+        : '';
+      const senderLabelHtml = !isMine
+        ? `<div class="msg-sender-label">${escapeHtml(m.sender_name)}</div>`
+        : '';
+
+      div.innerHTML = `${avatarHtml}<div class="zalo-msg-col">${senderLabelHtml}<div class="msg-bubble">${bodyHtml}<div class="zalo-msg-time">${time}</div></div></div>`;
+      teamMessageList.appendChild(div);
+    });
+    teamMessageList.scrollTop = teamMessageList.scrollHeight;
+    const currentRoom = teamRooms.find(r => r.id === activeTeamRoomId);
+    if (currentRoom) renderTeamInfoPanel(currentRoom);
+  }
+
+  function sendTeamMessage() {
+    if (!activeTeamRoomId || !socket) return;
+    const text = teamReplyInput.value.trim();
+    if (!text) return;
+    teamReplyInput.value = '';
+    hideMentionPopup();
+    updateTeamComposerUI();
+    socket.emit('internal:typing', { roomId: activeTeamRoomId, isTyping: false });
+    socket.emit('internal:message', { roomId: activeTeamRoomId, content: text, msgType: 'text' });
+  }
+
+  // @Mention autocomplete
+  function hideMentionPopup() {
+    teamMentionPopup.style.display = 'none';
+    mentionMatches = [];
+    mentionStartPos = -1;
+  }
+
+  function getMentionCandidates() {
+    const room = teamRooms.find(r => r.id === activeTeamRoomId);
+    const members = (room && room.members && room.members.length > 0) ? room.members : agentsList;
+    const list = members.filter(m => m.id !== agent.id).map(m => ({
+      id: m.id,
+      name: m.display_name || m.username,
+      sub: `@${m.username}`,
+      online: Boolean(m.online)
+    }));
+    if (room && room.type === 'group') {
+      list.unshift({ id: 'all', name: 'All', sub: 'Thông báo cả nhóm', online: true });
+    }
+    return list;
+  }
+
+  function insertMention(item) {
+    if (mentionStartPos < 0) return;
+    const val = teamReplyInput.value;
+    const cursor = teamReplyInput.selectionStart;
+    const tagText = `@${item.name.replace(/\s+/g, '_')} `;
+    const nextVal = val.slice(0, mentionStartPos) + tagText + val.slice(cursor);
+    teamReplyInput.value = nextVal;
+    const nextCursor = mentionStartPos + tagText.length;
+    teamReplyInput.focus();
+    teamReplyInput.setSelectionRange(nextCursor, nextCursor);
+    hideMentionPopup();
+    updateTeamComposerUI();
+  }
+
+  function renderMentionPopup() {
+    if (mentionMatches.length === 0) {
+      hideMentionPopup();
+      return;
+    }
+    teamMentionPopup.innerHTML = '<div class="mention-popup-header">Nhắc tên thành viên</div>';
+    mentionMatches.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = `mention-item ${idx === mentionActiveIdx ? 'active' : ''}`;
+      row.innerHTML = `
+        <div class="conv-avatar" style="width:28px;height:28px;font-size:12px;">
+          ${escapeHtml(item.name.charAt(0).toUpperCase())}
+          <span class="online-dot ${item.online ? 'on' : ''}"></span>
+        </div>
+        <div>
+          <div style="font-weight:600;">${escapeHtml(item.name)}</div>
+          <small>${escapeHtml(item.sub)}</small>
+        </div>
+      `;
+      row.onmousedown = (e) => {
+        e.preventDefault();
+        insertMention(item);
+      };
+      teamMentionPopup.appendChild(row);
+    });
+    teamMentionPopup.style.display = 'block';
+  }
+
+  function checkMentionTrigger() {
+    const cursor = teamReplyInput.selectionStart;
+    const textBefore = teamReplyInput.value.slice(0, cursor);
+    const match = textBefore.match(/(?:^|\s)@([^\s@]*)$/);
+    if (!match) {
+      hideMentionPopup();
+      return;
+    }
+    const query = match[1].toLowerCase();
+    mentionStartPos = textBefore.lastIndexOf('@');
+    mentionMatches = getMentionCandidates().filter(c =>
+      c.name.toLowerCase().includes(query) || c.sub.toLowerCase().includes(query)
+    );
+    mentionActiveIdx = 0;
+    renderMentionPopup();
+  }
+
+  // Zalo-style STICKER | EMOJI picker
+  const EMOJI_CATS = [
+    {
+      id: 'feel',
+      icon: '😀',
+      title: 'Cảm xúc',
+      items: [
+        '😀','😃','😄','😁','😆','😅','🤣','😂',
+        '🙂','🙃','😉','😊','😇','🥰','😍','🤩',
+        '😘','😗','😚','😋','😛','😜','🤪','😝',
+        '🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐',
+        '😑','😶','😏','😒','🙄','😬','😔','😪',
+        '😴','😷','🤒','🤕','🤢','🤮','🥵','🥶',
+        '😵','🤯','🤠','🥳','😎','🤓','🧐','😕',
+        '😟','🙁','😮','😯','😲','😳','🥺','😭',
+        '😤','😠','😡','🤬','😈','💀','💩','🤡'
+      ]
+    },
+    {
+      id: 'hand',
+      icon: '👍',
+      title: 'Bàn tay & Cử chỉ',
+      items: [
+        '👍','👎','👌','✌️','🤞','🤟','🤘','🤙',
+        '👈','👉','👆','👇','☝️','👋','🤚','🖐️',
+        '✋','🖖','👏','🙌','👐','🤲','🤝','🙏'
+      ]
+    },
+    {
+      id: 'heart',
+      icon: '❤️',
+      title: 'Trái tim & Biểu tượng',
+      items: [
+        '❤️','🧡','💛','💚','💙','💜','🖤','🤍',
+        '💔','❣️','💕','💞','💓','💗','💖','💘',
+        '🔥','✨','⭐','🌟','💯','✅','❌','⚠️'
+      ]
+    },
+    {
+      id: 'work',
+      icon: '💼',
+      title: 'Công việc & Khác',
+      items: [
+        '💬','📞','📱','💻','📎','📄','📌','📅',
+        '⏰','🔔','🚀','🎉','🎊','🏆','☕','🍺'
+      ]
+    }
+  ];
+
+  let stickersList = [
+    { url: '/stickers/ok.webp', label: 'ok' },
+    { url: '/stickers/like.webp', label: 'like' },
+    { url: '/stickers/haha.webp', label: 'haha' },
+    { url: '/stickers/love.webp', label: 'love' },
+    { url: '/stickers/cry.webp', label: 'cry' },
+    { url: '/stickers/angry.webp', label: 'angry' },
+    { url: '/stickers/mindblown.webp', label: 'mindblown' },
+    { url: '/stickers/party.webp', label: 'party' },
+    { url: '/stickers/clap.webp', label: 'clap' },
+    { url: '/stickers/pray.webp', label: 'pray' },
+    { url: '/stickers/fire.webp', label: 'fire' },
+    { url: '/stickers/heart.webp', label: 'heart' }
+  ];
+
+  async function loadStickers() {
+    try {
+      const list = await api('/api/stickers');
+      if (Array.isArray(list) && list.length > 0) {
+        stickersList = list;
+        if (pickerActiveTab === 'sticker') buildZaloPicker();
+      }
+    } catch (_) {}
+  }
+
+  let pickerActiveTab = 'emoji';
+  let stickerSearchQuery = '';
+
+  function insertEmojiAtCursor(em) {
+    const start = teamReplyInput.selectionStart ?? teamReplyInput.value.length;
+    const end = teamReplyInput.selectionEnd ?? teamReplyInput.value.length;
+    const val = teamReplyInput.value;
+    teamReplyInput.value = val.slice(0, start) + em + val.slice(end);
+    const pos = start + em.length;
+    teamReplyInput.focus();
+    teamReplyInput.setSelectionRange(pos, pos);
+    updateTeamComposerUI();
+  }
+
+  function buildZaloPicker() {
+    teamEmojiPopup.innerHTML = `
+      <div class="zalo-picker-tabs">
+        <button type="button" class="zalo-picker-tab ${pickerActiveTab === 'sticker' ? 'active' : ''}" data-ptab="sticker">STICKER</button>
+        <button type="button" class="zalo-picker-tab ${pickerActiveTab === 'emoji' ? 'active' : ''}" data-ptab="emoji">EMOJI</button>
+      </div>
+      <div class="zalo-picker-body" id="zaloPickerBody"></div>
+      <div class="zalo-picker-footer" id="zaloPickerFooter"></div>
+    `;
+
+    const bodyEl = teamEmojiPopup.querySelector('#zaloPickerBody');
+    const footerEl = teamEmojiPopup.querySelector('#zaloPickerFooter');
+
+    teamEmojiPopup.querySelectorAll('.zalo-picker-tab').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        pickerActiveTab = btn.dataset.ptab;
+        buildZaloPicker();
+      };
+    });
+
+    if (pickerActiveTab === 'emoji') {
+      footerEl.style.display = 'flex';
+      EMOJI_CATS.forEach(cat => {
+        const title = document.createElement('div');
+        title.className = 'zalo-emoji-cat-title';
+        title.id = `ecat-${cat.id}`;
+        title.textContent = cat.title;
+        bodyEl.appendChild(title);
+
+        const grid = document.createElement('div');
+        grid.className = 'zalo-emoji-grid';
+        cat.items.forEach(em => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'emoji-btn';
+          b.textContent = em;
+          b.onclick = (e) => {
+            e.stopPropagation();
+            insertEmojiAtCursor(em);
+          };
+          grid.appendChild(b);
+        });
+        bodyEl.appendChild(grid);
+
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.className = 'zalo-cat-jump';
+        jump.textContent = cat.icon;
+        jump.title = cat.title;
+        jump.onclick = (e) => {
+          e.stopPropagation();
+          title.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        footerEl.appendChild(jump);
+      });
+    } else {
+      footerEl.style.display = 'flex';
+      footerEl.style.justifyContent = 'space-between';
+
+      const packLabel = document.createElement('span');
+      packLabel.style.fontSize = '12px';
+      packLabel.style.color = '#6b7280';
+      packLabel.textContent = `${stickersList.length} sticker`;
+      footerEl.appendChild(packLabel);
+
+      const addStickerInput = document.createElement('input');
+      addStickerInput.type = 'file';
+      addStickerInput.accept = 'image/png,image/gif,image/webp,image/jpeg';
+      addStickerInput.multiple = true;
+      addStickerInput.style.display = 'none';
+      addStickerInput.onchange = async () => {
+        for (const file of Array.from(addStickerInput.files || [])) {
+          try {
+            const res = await fetch('/api/stickers', {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': file.type || 'image/png',
+                'x-filename': encodeURIComponent(file.name || 'sticker.png')
+              },
+              body: file
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.error || 'Tải sticker thất bại');
+            }
+          } catch (err) {
+            alert(err.message);
+          }
+        }
+        addStickerInput.value = '';
+        await loadStickers();
+      };
+      footerEl.appendChild(addStickerInput);
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'zalo-cat-jump';
+      addBtn.style.fontWeight = '700';
+      addBtn.style.fontSize = '13px';
+      addBtn.style.color = '#0068ff';
+      addBtn.textContent = '+ Thêm Sticker';
+      addBtn.title = 'Tải lên ảnh .png / .gif / .webp làm sticker';
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        addStickerInput.click();
+      };
+      footerEl.appendChild(addBtn);
+
+      const searchWrap = document.createElement('div');
+      searchWrap.className = 'zalo-sticker-search';
+      const searchInp = document.createElement('input');
+      searchInp.type = 'text';
+      searchInp.placeholder = '🔍 Tìm kiếm sticker';
+      searchInp.value = stickerSearchQuery;
+      searchWrap.appendChild(searchInp);
+      bodyEl.appendChild(searchWrap);
+
+      const catTitle = document.createElement('div');
+      catTitle.className = 'zalo-emoji-cat-title';
+      catTitle.style.marginTop = '8px';
+      catTitle.textContent = 'Bộ Sticker';
+      bodyEl.appendChild(catTitle);
+
+      const sGrid = document.createElement('div');
+      sGrid.className = 'zalo-sticker-grid';
+      bodyEl.appendChild(sGrid);
+
+      const renderStickers = () => {
+        const q = stickerSearchQuery.trim().toLowerCase();
+        const filtered = stickersList.filter(st => !q || st.label.toLowerCase().includes(q));
+        sGrid.innerHTML = '';
+        filtered.forEach(st => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'zalo-sticker-btn';
+          b.title = st.label;
+          b.innerHTML = `<img class="zalo-sticker-img" src="${escapeHtml(st.url)}" alt="${escapeHtml(st.label)}" />`;
+          b.onclick = (e) => {
+            e.stopPropagation();
+            if (activeTeamRoomId && socket) {
+              socket.emit('internal:message', {
+                roomId: activeTeamRoomId,
+                content: '',
+                msgType: 'image',
+                fileUrl: st.url,
+                fileName: st.label,
+                fileSize: 0
+              });
+            }
+            teamEmojiPopup.style.display = 'none';
+          };
+          sGrid.appendChild(b);
+        });
+      };
+      renderStickers();
+      searchInp.oninput = () => {
+        stickerSearchQuery = searchInp.value;
+        renderStickers();
+      };
+    }
+  }
+  buildZaloPicker();
+
+  function updateTeamComposerUI() {
+    const hasText = Boolean(teamReplyInput.value.trim());
+    teamLikeBtn.style.display = hasText ? 'none' : 'flex';
+    teamSendBtn.style.display = hasText ? 'flex' : 'none';
+    teamReplyInput.style.height = 'auto';
+    teamReplyInput.style.height = Math.min(teamReplyInput.scrollHeight, 120) + 'px';
+  }
+
+  function openPicker(tab, align) {
+    hideMentionPopup();
+    const isOpen = teamEmojiPopup.style.display !== 'none';
+    const sameMode = pickerActiveTab === tab && teamEmojiPopup.classList.contains(align);
+    if (isOpen && sameMode) {
+      teamEmojiPopup.style.display = 'none';
+      return;
+    }
+    pickerActiveTab = tab;
+    teamEmojiPopup.classList.remove('align-left', 'align-right');
+    teamEmojiPopup.classList.add(align);
+    buildZaloPicker();
+    teamEmojiPopup.style.display = 'flex';
+  }
+  teamEmojiBtn.onclick = (e) => { e.stopPropagation(); openPicker('sticker', 'align-left'); };
+  teamEmojiBtn2.onclick = (e) => { e.stopPropagation(); openPicker('emoji', 'align-right'); };
+
+  teamLikeBtn.onclick = () => {
+    if (!activeTeamRoomId || !socket) return;
+    socket.emit('internal:message', { roomId: activeTeamRoomId, content: '👍', msgType: 'text' });
+  };
+  teamMentionBtn.onclick = (e) => {
+    e.stopPropagation();
+    teamEmojiPopup.style.display = 'none';
+    const start = teamReplyInput.selectionStart ?? teamReplyInput.value.length;
+    const val = teamReplyInput.value;
+    const needSpace = start > 0 && !/\s/.test(val[start - 1]);
+    const insertText = needSpace ? ' @' : '@';
+    teamReplyInput.value = val.slice(0, start) + insertText + val.slice(start);
+    const pos = start + insertText.length;
+    teamReplyInput.focus();
+    teamReplyInput.setSelectionRange(pos, pos);
+    checkMentionTrigger();
+  };
+  document.addEventListener('click', (e) => {
+    if (!teamEmojiPopup.contains(e.target) && !teamEmojiBtn.contains(e.target) && !teamEmojiBtn2.contains(e.target)) {
+      teamEmojiPopup.style.display = 'none';
+    }
+    if (!teamMentionPopup.contains(e.target) && e.target !== teamReplyInput && !teamMentionBtn.contains(e.target)) {
+      hideMentionPopup();
+    }
+  });
+
+  // Upload images, videos, files
+  async function uploadAndSendTeamFiles(fileList) {
+    if (!activeTeamRoomId || !socket || !fileList || fileList.length === 0) return;
+    teamUploadStatus.style.display = 'inline';
+    try {
+      for (const file of Array.from(fileList)) {
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': file.type || 'application/octet-stream',
+            'x-filename': encodeURIComponent(file.name || 'file'),
+            'x-mimetype': file.type || 'application/octet-stream'
+          },
+          body: file
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Upload thất bại');
+
+        socket.emit('internal:message', {
+          roomId: activeTeamRoomId,
+          content: '',
+          msgType: data.type,
+          fileUrl: data.url,
+          fileName: data.name,
+          fileSize: data.size
+        });
+      }
+    } catch (err) {
+      alert(err.message || 'Không thể tải tệp lên.');
+    } finally {
+      teamUploadStatus.style.display = 'none';
+    }
+  }
+
+  teamMediaBtn.onclick = () => teamMediaInput.click();
+  teamFileBtn.onclick = () => teamFileInput.click();
+  teamMediaInput.onchange = () => {
+    uploadAndSendTeamFiles(teamMediaInput.files);
+    teamMediaInput.value = '';
+  };
+  teamFileInput.onchange = () => {
+    uploadAndSendTeamFiles(teamFileInput.files);
+    teamFileInput.value = '';
+  };
+
+  // Support Ctrl+V pasting screenshots/images directly into chat
+  teamReplyInput.addEventListener('paste', (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    const files = [];
+    for (const item of items) {
+      if (item.kind === 'file') {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      uploadAndSendTeamFiles(files);
+    }
+  });
+
+  teamSendBtn.onclick = () => {
+    sendTeamMessage();
+    updateTeamComposerUI();
+  };
+  teamReplyInput.addEventListener('keydown', (e) => {
+    if (teamMentionPopup.style.display !== 'none' && mentionMatches.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        mentionActiveIdx = (mentionActiveIdx + 1) % mentionMatches.length;
+        renderMentionPopup();
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        mentionActiveIdx = (mentionActiveIdx - 1 + mentionMatches.length) % mentionMatches.length;
+        renderMentionPopup();
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        insertMention(mentionMatches[mentionActiveIdx]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        hideMentionPopup();
+        return;
+      }
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendTeamMessage();
+    }
+  });
+  teamReplyInput.addEventListener('input', () => {
+    updateTeamComposerUI();
+    checkMentionTrigger();
+    if (!activeTeamRoomId || !socket) return;
+    socket.emit('internal:typing', { roomId: activeTeamRoomId, isTyping: true });
+    clearTimeout(teamTypingTimeout);
+    teamTypingTimeout = setTimeout(() => {
+      socket.emit('internal:typing', { roomId: activeTeamRoomId, isTyping: false });
+    }, 1500);
+  });
+
+  teamSearchInput.addEventListener('input', () => {
+    teamSearchQuery = teamSearchInput.value;
+    renderTeamRooms();
+    renderTeamMembers();
+  });
+
+  teamMobileBackBtn.onclick = () => {
+    appShell.classList.remove('mobile-team-open');
+  };
+
+  deleteTeamRoomBtn.onclick = async () => {
+    if (!activeTeamRoomId) return;
+    if (!confirm('Bạn có chắc muốn xoá nhóm chat này?')) return;
+    await api(`/api/internal/rooms/${activeTeamRoomId}`, { method: 'DELETE' });
+  };
+
+  function renderGroupModalMembers() {
+    const currentRoom = groupModalMode === 'add' ? teamRooms.find(r => r.id === activeTeamRoomId) : null;
+    const existingIds = new Set((currentRoom ? currentRoom.members : []).map(m => m.id));
+    const q = (groupMemberSearch.value || '').trim().toLowerCase();
+
+    const candidates = agentsList.filter(a => {
+      if (a.id === agent.id || existingIds.has(a.id)) return false;
+      if (!q) return true;
+      return (a.display_name || '').toLowerCase().includes(q) || (a.username || '').toLowerCase().includes(q);
+    });
+
+    groupSelectedCount.textContent = `Đã chọn: ${selectedGroupMemberIds.size}`;
+
+    if (candidates.length === 0) {
+      groupMembersCheckList.innerHTML = '<div style="padding:18px;text-align:center;color:#9ca3af;font-size:13px;">Không tìm thấy thành viên phù hợp.</div>';
+      return;
+    }
+
+    groupMembersCheckList.innerHTML = '';
+    candidates.forEach(a => {
+      const checked = selectedGroupMemberIds.has(a.id);
+      const label = document.createElement('label');
+      label.className = `zalo-member-row ${checked ? 'selected' : ''}`;
+      label.innerHTML = `
+        <input type="checkbox" value="${a.id}" ${checked ? 'checked' : ''} />
+        <div class="conv-avatar" style="width:36px;height:36px;font-size:14px;">
+          ${escapeHtml((a.display_name || a.username).charAt(0).toUpperCase())}
+          <span class="online-dot ${a.online ? 'on' : ''}"></span>
+        </div>
+        <div class="zalo-member-info">
+          <div class="zalo-member-name">${escapeHtml(a.display_name)}</div>
+          <div class="zalo-member-sub">@${escapeHtml(a.username)} • ${a.role === 'admin' ? 'Admin' : 'Nhân viên'}</div>
+        </div>
+      `;
+      const cb = label.querySelector('input[type="checkbox"]');
+      cb.addEventListener('change', () => {
+        if (cb.checked) {
+          selectedGroupMemberIds.add(a.id);
+          label.classList.add('selected');
+        } else {
+          selectedGroupMemberIds.delete(a.id);
+          label.classList.remove('selected');
+        }
+        groupSelectedCount.textContent = `Đã chọn: ${selectedGroupMemberIds.size}`;
+      });
+      groupMembersCheckList.appendChild(label);
+    });
+  }
+
+  function openGroupModal(mode) {
+    groupModalMode = mode;
+    groupModalError.style.display = 'none';
+    selectedGroupMemberIds = new Set();
+    groupMemberSearch.value = '';
+
+    if (mode === 'create') {
+      groupModalTitle.textContent = 'Tạo nhóm';
+      groupNameWrap.style.display = 'flex';
+      groupNameInput.value = '';
+      submitGroupModalBtn.textContent = 'Tạo nhóm';
+    } else {
+      groupModalTitle.textContent = 'Thêm thành viên';
+      groupNameWrap.style.display = 'none';
+      submitGroupModalBtn.textContent = 'Thêm thành viên';
+    }
+
+    renderGroupModalMembers();
+    groupModal.style.display = 'flex';
+  }
+
+  groupMemberSearch.addEventListener('input', renderGroupModalMembers);
+
+  openGroupModalBtn.onclick = () => openGroupModal('create');
+  addGroupMemberBtn.onclick = () => openGroupModal('add');
+  closeGroupModalBtn.onclick = () => { groupModal.style.display = 'none'; };
+  cancelGroupModalBtn.onclick = () => { groupModal.style.display = 'none'; };
+
+  groupModalForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    groupModalError.style.display = 'none';
+    const selectedIds = Array.from(selectedGroupMemberIds);
+
+    try {
+      if (groupModalMode === 'create') {
+        const name = groupNameInput.value.trim();
+        if (!name) throw new Error('Vui lòng nhập tên nhóm.');
+        if (selectedIds.length === 0) throw new Error('Vui lòng chọn ít nhất 1 thành viên.');
+        const room = await api('/api/internal/rooms/group', {
+          method: 'POST',
+          body: JSON.stringify({ name, memberIds: selectedIds })
+        });
+        groupModal.style.display = 'none';
+        upsertTeamRoom(room);
+        await selectTeamRoom(room.id);
+      } else if (activeTeamRoomId) {
+        if (selectedIds.length === 0) throw new Error('Vui lòng chọn ít nhất 1 thành viên.');
+        const room = await api(`/api/internal/rooms/${activeTeamRoomId}/members`, {
+          method: 'POST',
+          body: JSON.stringify({ memberIds: selectedIds })
+        });
+        groupModal.style.display = 'none';
+        upsertTeamRoom(room);
+      }
+    } catch (err) {
+      groupModalError.textContent = err.message;
+      groupModalError.style.display = 'block';
+    }
+  });
+
+  function showTeamToast(room, msg) {
+    const info = getRoomDisplayInfo(room);
+    toastConvId = null;
+    toastTitle.textContent = room.type === 'group' ? `Nhóm ${info.name}` : `Tin nhắn từ ${msg.sender_name}`;
+    toastMsg.textContent = `${msg.sender_name}: ${msg.content}`;
+    toastBanner.style.display = 'flex';
+    toastBanner.onclick = () => {
+      toastBanner.style.display = 'none';
+      document.querySelector('.nav-btn[data-tab="team"]').click();
+      selectTeamRoom(room.id);
+    };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastBanner.style.display = 'none';
+    }, 5000);
+  }
+
+  // Accounts Management
+  function updatePermSummary(gridEl, summaryEl) {
+    if (!summaryEl) return;
+    const boxes = Array.from(gridEl.querySelectorAll('input[type="checkbox"]'));
+    const checkedCount = boxes.filter(b => b.checked).length;
+    summaryEl.textContent = `${checkedCount} / ${boxes.length} quyền`;
+  }
+
+  function setRoleCardsUI(cardsEl, roleVal, locked = false) {
+    if (!cardsEl) return;
+    cardsEl.querySelectorAll('.role-card').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.role === roleVal);
+      btn.disabled = locked;
+    });
+  }
+
+  function syncPermGridByRole(roleVal, gridEl, customPerms, summaryEl) {
+    const isAdmin = roleVal === 'admin';
+    const defaults = isAdmin
+      ? { manage_inbox: true, delete_conversation: true, manage_team: true, manage_widget: true, manage_accounts: true }
+      : { manage_inbox: true, delete_conversation: false, manage_team: true, manage_widget: false, manage_accounts: false };
+    const perms = customPerms || defaults;
+    gridEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.checked = isAdmin ? true : Boolean(perms[cb.value]);
+      cb.disabled = isAdmin;
+    });
+    updatePermSummary(gridEl, summaryEl);
+  }
+
+  function readPermGrid(gridEl) {
+    const obj = {};
+    gridEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      obj[cb.value] = Boolean(cb.checked);
+    });
+    return obj;
+  }
+
+  newAccRoleCards.querySelectorAll('.role-card').forEach(btn => {
+    btn.onclick = () => {
+      newAccRole.value = btn.dataset.role;
+      setRoleCardsUI(newAccRoleCards, newAccRole.value);
+      syncPermGridByRole(newAccRole.value, newAccPermGrid, null, newAccPermSummary);
+    };
+  });
+  newAccPermGrid.addEventListener('change', () => updatePermSummary(newAccPermGrid, newAccPermSummary));
+  setRoleCardsUI(newAccRoleCards, newAccRole.value);
+  syncPermGridByRole(newAccRole.value, newAccPermGrid, null, newAccPermSummary);
+
+  permModalRoleCards.querySelectorAll('.role-card').forEach(btn => {
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      permModalRole.value = btn.dataset.role;
+      setRoleCardsUI(permModalRoleCards, permModalRole.value);
+      syncPermGridByRole(permModalRole.value, permModalGrid, null, permModalSummary);
+    };
+  });
+  permModalGrid.addEventListener('change', () => updatePermSummary(permModalGrid, permModalSummary));
+
+  function openPermModal(targetAgent) {
+    editingPermAgentId = targetAgent.id;
+    permModalTitle.textContent = `Phân quyền: ${targetAgent.display_name} (@${targetAgent.username})`;
+    permModalError.style.display = 'none';
+    permModalRole.value = targetAgent.role === 'admin' ? 'admin' : 'agent';
+    const isSelf = Boolean(agent && targetAgent.id === agent.id);
+    setRoleCardsUI(permModalRoleCards, permModalRole.value, isSelf);
+    syncPermGridByRole(permModalRole.value, permModalGrid, targetAgent.permissions, permModalSummary);
+    permModal.style.display = 'flex';
+  }
+
+  closePermModalBtn.onclick = () => { permModal.style.display = 'none'; };
+  cancelPermModalBtn.onclick = () => { permModal.style.display = 'none'; };
+
+  permModalForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingPermAgentId) return;
+    permModalError.style.display = 'none';
+    try {
+      await api(`/api/agents/${editingPermAgentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          role: permModalRole.value,
+          permissions: readPermGrid(permModalGrid)
+        })
+      });
+      permModal.style.display = 'none';
+      await loadAgents();
+    } catch (err) {
+      permModalError.textContent = err.message;
+      permModalError.style.display = 'block';
+    }
+  });
+
+  if (accountsSearchInput) accountsSearchInput.addEventListener('input', renderAccounts);
+  if (accountsRoleFilter) accountsRoleFilter.addEventListener('change', renderAccounts);
+
+  function renderAccounts() {
+    const q = (accountsSearchInput ? accountsSearchInput.value : '').trim().toLowerCase();
+    const roleFilter = accountsRoleFilter ? accountsRoleFilter.value : 'all';
+
+    const filtered = agentsList.filter(a => {
+      if (roleFilter !== 'all' && a.role !== roleFilter) return false;
+      if (q) {
+        return (a.display_name || '').toLowerCase().includes(q) || (a.username || '').toLowerCase().includes(q);
+      }
+      return true;
+    });
+
+    accountsCount.textContent = filtered.length === agentsList.length
+      ? String(agentsList.length)
+      : `${filtered.length}/${agentsList.length}`;
+    accountsList.innerHTML = '';
+
+    if (filtered.length === 0) {
+      accountsList.innerHTML = '<div style="padding:20px;text-align:center;color:#9ca3af;font-size:13px;">Không tìm thấy tài khoản nào phù hợp.</div>';
+      return;
+    }
+
+    filtered.forEach(a => {
+      const row = document.createElement('div');
+      row.className = 'account-row';
+      const isMe = agent && a.id === agent.id;
+      const roleLabel = a.role === 'admin' ? 'Admin' : 'Nhân viên';
+      const perms = a.permissions || {};
+      const permBadgesHtml = Object.keys(PERM_LABELS).map(k => {
+        const on = a.role === 'admin' || Boolean(perms[k]);
+        return `<span class="perm-tag ${on ? '' : 'off'}">${PERM_LABELS[k]}</span>`;
+      }).join('');
+
+      row.innerHTML = `
+        <div class="account-info">
+          <div class="conv-avatar">
+            ${escapeHtml((a.display_name || a.username).charAt(0).toUpperCase())}
+            <span class="online-dot ${a.online ? 'on' : ''}"></span>
+          </div>
+          <div>
+            <div>
+              <strong>${escapeHtml(a.display_name)}</strong>
+              ${isMe ? '<small style="color:#03a84e;font-weight:600;"> (Bạn)</small>' : ''}
+              <span class="role-badge ${a.role === 'admin' ? 'admin' : 'agent'}">${roleLabel}</span>
+            </div>
+            <div class="account-meta">@${escapeHtml(a.username)} • ${a.online ? 'Đang online' : 'Offline'}</div>
+            <div class="perm-badges">${permBadgesHtml}</div>
+          </div>
+        </div>
+        <div class="account-actions"></div>
+      `;
+
+      const actionsEl = row.querySelector('.account-actions');
+      if (!isMe && hasPerm('manage_team')) {
+        const chatBtn = document.createElement('button');
+        chatBtn.className = 'btn-primary btn-xs';
+        chatBtn.textContent = '💬 Nhắn tin';
+        chatBtn.onclick = () => openDirectChat(a.id);
+        actionsEl.appendChild(chatBtn);
+      }
+
+      if (hasPerm('manage_accounts')) {
+        const editBtn = document.createElement('button');
+        editBtn.className = 'btn-outline btn-xs';
+        editBtn.textContent = '✏️ Sửa';
+        editBtn.onclick = () => openEditAccountModal(a);
+        actionsEl.appendChild(editBtn);
+
+        const permBtn = document.createElement('button');
+        permBtn.className = 'btn-outline btn-xs';
+        permBtn.textContent = '🔑 Phân quyền';
+        permBtn.onclick = () => openPermModal(a);
+        actionsEl.appendChild(permBtn);
+
+        if (!isMe) {
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn-danger-outline btn-xs';
+          delBtn.textContent = 'Xoá';
+          delBtn.onclick = async () => {
+            if (!confirm(`Bạn có chắc muốn xoá tài khoản @${a.username}?`)) return;
+            try {
+              await api(`/api/agents/${a.id}`, { method: 'DELETE' });
+              await loadAgents();
+            } catch (err) {
+              alert(err.message);
+            }
+          };
+          actionsEl.appendChild(delBtn);
+        }
+      }
+
+      accountsList.appendChild(row);
+    });
+  }
+
+  function openEditAccountModal(targetAgent) {
+    editingInfoAgentId = targetAgent.id;
+    editAccountTitle.textContent = `Sửa tài khoản: @${targetAgent.username}`;
+    editAccUsername.value = targetAgent.username || '';
+    editAccDisplayName.value = targetAgent.display_name || '';
+    editAccPassword.value = '';
+    editAccountError.style.display = 'none';
+    editAccountModal.style.display = 'flex';
+  }
+  closeEditAccountBtn.onclick = () => { editAccountModal.style.display = 'none'; };
+  cancelEditAccountBtn.onclick = () => { editAccountModal.style.display = 'none'; };
+
+  editAccountForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingInfoAgentId) return;
+    editAccountError.style.display = 'none';
+    try {
+      const body = {
+        username: editAccUsername.value.trim(),
+        display_name: editAccDisplayName.value.trim()
+      };
+      if (editAccPassword.value) {
+        body.password = editAccPassword.value;
+      }
+      await api(`/api/agents/${editingInfoAgentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body)
+      });
+      editAccountModal.style.display = 'none';
+      await loadAgents();
+    } catch (err) {
+      editAccountError.textContent = err.message;
+      editAccountError.style.display = 'block';
+    }
+  });
+
+  // My Profile & Change Password
+  openProfileBtn.onclick = () => {
+    if (!agent) return;
+    profileUsername.value = agent.username || '';
+    profileDisplayName.value = agent.display_name || '';
+    profileCurrentPass.value = '';
+    profileNewPass.value = '';
+    profileModalError.style.display = 'none';
+    profileModal.style.display = 'flex';
+  };
+  closeProfileModalBtn.onclick = () => { profileModal.style.display = 'none'; };
+  cancelProfileModalBtn.onclick = () => { profileModal.style.display = 'none'; };
+
+  profileModalForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    profileModalError.style.display = 'none';
+    try {
+      const updated = await api('/api/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ display_name: profileDisplayName.value.trim() })
+      });
+      if (updated && updated.agent) {
+        agent = updated.agent;
+        agentDisplay.textContent = agent.display_name || agent.username;
+      }
+      if (profileCurrentPass.value || profileNewPass.value) {
+        await api('/api/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({
+            currentPassword: profileCurrentPass.value,
+            newPassword: profileNewPass.value
+          })
+        });
+      }
+      profileModal.style.display = 'none';
+      await loadAgents();
+    } catch (err) {
+      profileModalError.textContent = err.message;
+      profileModalError.style.display = 'block';
+    }
+  });
+
+  createAccountForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    createAccountError.style.display = 'none';
+    createAccountOk.style.display = 'none';
+    try {
+      await api('/api/agents', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: newAccUsername.value.trim(),
+          display_name: newAccDisplayName.value.trim(),
+          password: newAccPassword.value,
+          role: newAccRole.value,
+          permissions: readPermGrid(newAccPermGrid)
+        })
+      });
+      newAccUsername.value = '';
+      newAccDisplayName.value = '';
+      newAccPassword.value = '';
+      syncPermGridByRole(newAccRole.value, newAccPermGrid);
+      createAccountOk.style.display = 'inline';
+      setTimeout(() => { createAccountOk.style.display = 'none'; }, 3000);
+      await loadAgents();
+    } catch (err) {
+      createAccountError.textContent = err.message;
+      createAccountError.style.display = 'block';
+    }
+  });
 })();
