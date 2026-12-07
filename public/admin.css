@@ -1187,6 +1187,21 @@ body {
 .zalo-cat-jump:hover {
   background: #e5e7eb;
 }
+.zalo-cat-jump.active {
+  background: #e5efff;
+  box-shadow: inset 0 -2px 0 #0068ff;
+}
+.zalo-pack-strip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  flex: 1;
+  min-width: 0;
+}
+.zalo-pack-strip::-webkit-scrollbar {
+  height: 0;
+}
 
 .msg-media-img {
   display: block;

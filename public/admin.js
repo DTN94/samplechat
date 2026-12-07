@@ -1927,7 +1927,53 @@
   }
 
   let pickerActiveTab = 'emoji';
+  let stickerActivePack = 'all';
   let stickerSearchQuery = '';
+  let recentStickers = JSON.parse(localStorage.getItem('samplechat_recent_stickers') || '[]');
+
+  const STICKER_PACKS = [
+    { id: 'recent', icon: '🕒', title: 'Gần đây' },
+    { id: 'meo', icon: '🐱', title: 'Mèo Béo Công Sở', keys: ['meo_hello','meo_ok','meo_haha','meo_huhu','meo_yeu','meo_hoi_cham','meo_co_len','meo_nghi_xiu','meo_cam_on'] },
+    { id: 'shiba', icon: '🐶', title: 'Cún Shiba Vui Nhộn', keys: ['shiba_duyet','shiba_chot_don','shiba_gian','shiba_troi_oi','shiba_buon_ngu','shiba_qua_dinh','shiba_xong_roi','shiba_vo_tay','shiba_hong'] },
+    { id: 'all', icon: '✨', title: 'Tất cả Sticker' },
+    {
+      id: 'feel',
+      icon: '😀',
+      title: 'Cảm xúc & Biểu cảm',
+      keys: ['angry','cry','haha','love','mindblown','rofl','cool','think','pleading','scream','star_eyes','sleepy','yawn','zany','hug','wink','kiss','shush','salute','melt','peek','grin','sweat_smile','smirk','unamused','relieved','sunglasses_cool','nerd','monocle','partying','dizzy','nauseated','sneezing','hot','cold','devil','ghost','alien','robot','poop','blush','yum','halo','money_face','zipper','rolling_eyes','grimace','pensive','astonished','flushed','woozy','cowboy','clown','smile_eyes','joy_tears','innocent','upside_down','heart_face','zany_face','tongue','wink_tongue','squint_tongue','hand_mouth','gasp','hushed','confounded','persevere','disappointed','worried','triumph','rage','cursing','exploding','skull','imp','ogre','alien_monster','jack_o_lantern','santa']
+    },
+    {
+      id: 'animals',
+      icon: '🐾',
+      title: 'Thú cưng & Thiên nhiên',
+      keys: ['cat_love','cat_joy','joy_cat','dog','panda','frog','rabbit','monkey','unicorn','lion','tiger','pig','chicken','penguin','bee','butterfly','fox','koala','bear','hamster','owl','dolphin','whale','turtle','octopus','cat_kiss','cat_weary','cat_cry','cat_pout','hear_no_evil','speak_no_evil','cow','mouse','hamster_face','wolf','horse','zebra','deer','duck','eagle','bat','shark','crab','lobster','shrimp','snail','ladybug','scorpion','spider','rose','tulip','cherry_blossom','hibiscus','sunflower','four_leaf','maple_leaf','palm_tree','cactus','sun','rainbow','moon','cloud_rain','snowflake','snowman','ocean','volcano','earth']
+    },
+    {
+      id: 'hand_heart',
+      icon: '👍',
+      title: 'Cử chỉ & Trái tim',
+      keys: ['ok','like','clap','pray','fire','heart','100','sparkles','muscle','wave','peace','handshake','raise_hands','sparkles_heart','two_hearts','broken_heart','heart_fire','100_points','fingers_crossed','love_you_hand','call_me','thumbs_down','punch','raised_fist','pointing_up','writing_hand','eyes','brain','100_red','boom','sweat_drops','zzz','speech_balloon']
+    },
+    {
+      id: 'food_fun',
+      icon: '🍕',
+      title: 'Đồ ăn & Giải trí',
+      keys: ['party','coffee','beer','cake','gift','pizza','burger','boba','watermelon','strawberry','confetti','balloon','donut','icecream','popcorn','soccer','music','medal','apple','banana','grapes','peach','cherries','avocado','fries','hotdog','taco','ramen','sushi','cookie','chocolate','candy','lollipop','wine','cocktail','tropical_drink','champagne','basketball','football','tennis','bowling','dart','video_game','guitar','mic','headphones']
+    },
+    {
+      id: 'other',
+      icon: '🚀',
+      title: 'Công việc & Tự tải'
+    }
+  ];
+
+  function getStickerPackId(st) {
+    const fileKey = (st.url || '').split('/').pop().replace(/\.[^.]+$/, '').toLowerCase();
+    for (const p of STICKER_PACKS) {
+      if (p.keys && p.keys.includes(fileKey)) return p.id;
+    }
+    return 'other';
+  }
 
   function insertEmojiAtCursor(em) {
     const start = teamReplyInput.selectionStart ?? teamReplyInput.value.length;
@@ -1999,12 +2045,11 @@
     } else {
       footerEl.style.display = 'flex';
       footerEl.style.justifyContent = 'space-between';
+      footerEl.style.gap = '6px';
 
-      const packLabel = document.createElement('span');
-      packLabel.style.fontSize = '12px';
-      packLabel.style.color = '#6b7280';
-      packLabel.textContent = `${stickersList.length} sticker`;
-      footerEl.appendChild(packLabel);
+      const packStrip = document.createElement('div');
+      packStrip.className = 'zalo-pack-strip';
+      footerEl.appendChild(packStrip);
 
       const addStickerInput = document.createElement('input');
       addStickerInput.type = 'file';
@@ -2032,6 +2077,7 @@
           }
         }
         addStickerInput.value = '';
+        stickerActivePack = 'other';
         await loadStickers();
       };
       footerEl.appendChild(addStickerInput);
@@ -2040,10 +2086,11 @@
       addBtn.type = 'button';
       addBtn.className = 'zalo-cat-jump';
       addBtn.style.fontWeight = '700';
-      addBtn.style.fontSize = '13px';
+      addBtn.style.fontSize = '16px';
       addBtn.style.color = '#0068ff';
-      addBtn.textContent = '+ Thêm Sticker';
-      addBtn.title = 'Tải lên ảnh .png / .gif / .webp làm sticker';
+      addBtn.style.flexShrink = '0';
+      addBtn.textContent = '+';
+      addBtn.title = 'Tải lên sticker của bạn (.png / .gif / .webp)';
       addBtn.onclick = (e) => {
         e.stopPropagation();
         addStickerInput.click();
@@ -2062,7 +2109,6 @@
       const catTitle = document.createElement('div');
       catTitle.className = 'zalo-emoji-cat-title';
       catTitle.style.marginTop = '8px';
-      catTitle.textContent = 'Bộ Sticker';
       bodyEl.appendChild(catTitle);
 
       const sGrid = document.createElement('div');
@@ -2071,16 +2117,39 @@
 
       const renderStickers = () => {
         const q = stickerSearchQuery.trim().toLowerCase();
-        const filtered = stickersList.filter(st => !q || st.label.toLowerCase().includes(q));
+        let baseList = stickersList;
+        const activePackObj = STICKER_PACKS.find(p => p.id === stickerActivePack) || STICKER_PACKS[1];
+
+        if (!q) {
+          if (stickerActivePack === 'recent') {
+            baseList = recentStickers.filter(r => stickersList.some(s => s.url === r.url));
+          } else if (stickerActivePack !== 'all') {
+            baseList = stickersList.filter(st => getStickerPackId(st) === stickerActivePack);
+          }
+        }
+
+        const filtered = baseList.filter(st => !q || st.label.toLowerCase().includes(q));
+        catTitle.textContent = q
+          ? `Kết quả (${filtered.length})`
+          : `${activePackObj.title} (${filtered.length})`;
+
         sGrid.innerHTML = '';
+        if (filtered.length === 0) {
+          sGrid.style.display = 'block';
+          sGrid.innerHTML = '<div style="padding:20px;text-align:center;color:#9ca3af;font-size:12.5px;">Chưa có sticker nào trong mục này</div>';
+          return;
+        }
+        sGrid.style.display = 'grid';
         filtered.forEach(st => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'zalo-sticker-btn';
           b.title = st.label;
-          b.innerHTML = `<img class="zalo-sticker-img" src="${escapeHtml(st.url)}" alt="${escapeHtml(st.label)}" />`;
+          b.innerHTML = `<img class="zalo-sticker-img" src="${escapeHtml(st.url)}" alt="${escapeHtml(st.label)}" loading="lazy" />`;
           b.onclick = (e) => {
             e.stopPropagation();
+            recentStickers = [st, ...recentStickers.filter(r => r.url !== st.url)].slice(0, 16);
+            localStorage.setItem('samplechat_recent_stickers', JSON.stringify(recentStickers));
             if (activeTeamRoomId && socket) {
               socket.emit('internal:message', {
                 roomId: activeTeamRoomId,
@@ -2096,6 +2165,23 @@
           sGrid.appendChild(b);
         });
       };
+
+      STICKER_PACKS.forEach(p => {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = `zalo-cat-jump ${p.id === stickerActivePack ? 'active' : ''}`;
+        pb.textContent = p.icon;
+        pb.title = p.title;
+        pb.onclick = (e) => {
+          e.stopPropagation();
+          stickerActivePack = p.id;
+          packStrip.querySelectorAll('.zalo-cat-jump').forEach(x => x.classList.remove('active'));
+          pb.classList.add('active');
+          renderStickers();
+        };
+        packStrip.appendChild(pb);
+      });
+
       renderStickers();
       searchInp.oninput = () => {
         stickerSearchQuery = searchInp.value;

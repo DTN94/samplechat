@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
-  <title>SampleChat - Phần mềm Live Chat Real-time</title>
+  <title>Phần mềm Live Chat Real-time</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -24,17 +25,34 @@
       color: #111827;
       padding: 20px;
     }
+
     .box {
       max-width: 600px;
       background: #fff;
       padding: 36px;
       border-radius: 16px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.08);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
       text-align: center;
     }
-    h1 { color: #03a84e; margin-bottom: 10px; }
-    p { color: #4b5563; line-height: 1.6; margin-bottom: 24px; }
-    .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+    h1 {
+      color: #03a84e;
+      margin-bottom: 10px;
+    }
+
+    p {
+      color: #4b5563;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
     a.btn {
       padding: 12px 22px;
       border-radius: 10px;
@@ -42,14 +60,24 @@
       text-decoration: none;
       font-size: 15px;
     }
-    .btn-primary { background: #03a84e; color: #fff; }
-    .btn-secondary { background: #111827; color: #fff; }
+
+    .btn-primary {
+      background: #03a84e;
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: #111827;
+      color: #fff;
+    }
   </style>
 </head>
+
 <body>
   <div class="box">
-    <h1>💬 SampleChat</h1>
-    <p>Hệ thống Live Chat Real-time gồm trang Quản trị (đăng nhập & quản lý toàn bộ tin nhắn) và Widget nhúng trực tiếp vào website.</p>
+    <h1>💬 Chat</h1>
+    <p>Hệ thống Live Chat Real-time gồm trang Quản trị (đăng nhập & quản lý toàn bộ tin nhắn) và Widget nhúng trực tiếp
+      vào website.</p>
     <div class="actions">
       <a href="/admin.html" class="btn btn-primary">Mở trang Quản trị (Admin)</a>
       <a href="/demo.html" class="btn btn-secondary">Xem Website Demo có nhúng Chat</a>
@@ -57,8 +85,9 @@
   </div>
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js').catch(() => { });
     }
   </script>
 </body>
+
 </html>
