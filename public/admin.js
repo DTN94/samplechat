@@ -1,8 +1,12 @@
 (() => {
   const TOKEN_KEY = 'samplechat_admin_token';
+  const NAV_STATE_KEY = 'samplechat_admin_nav_state';
   let token = localStorage.getItem(TOKEN_KEY) || '';
   let agent = null;
   let socket = null;
+  let currentTab = 'inbox';
+  let pendingRestoreConvId = null;
+  let pendingRestoreTeamRoomId = null;
 
   let conversations = [];
   let activeConvId = null;
@@ -20,6 +24,7 @@
   const loginError = document.getElementById('loginError');
   const logoutBtn = document.getElementById('logoutBtn');
   const agentDisplay = document.getElementById('agentDisplay');
+  const navBrandAvatar = document.getElementById('navBrandAvatar');
 
   const navBtns = document.querySelectorAll('.nav-btn[data-tab]');
   const tabInbox = document.getElementById('tabInbox');
@@ -74,6 +79,8 @@
   const closeTeamInfoBtn = document.getElementById('closeTeamInfoBtn');
   const tipTitle = document.getElementById('tipTitle');
   const tipAvatarWrap = document.getElementById('tipAvatarWrap');
+  const tipAvatarEditBtn = document.getElementById('tipAvatarEditBtn');
+  const tipGroupAvatarInput = document.getElementById('tipGroupAvatarInput');
   const tipRoomName = document.getElementById('tipRoomName');
   const tipRenameBtn = document.getElementById('tipRenameBtn');
   const tipMuteBtn = document.getElementById('tipMuteBtn');
@@ -87,11 +94,34 @@
   const tipMembersSummary = document.getElementById('tipMembersSummary');
   const tipMembersList = document.getElementById('tipMembersList');
   const tipMediaCount = document.getElementById('tipMediaCount');
+  const tipMediaToolbar = document.getElementById('tipMediaToolbar');
+  const tipMediaSelectBtn = document.getElementById('tipMediaSelectBtn');
+  const tipMediaBulkActions = document.getElementById('tipMediaBulkActions');
+  const tipMediaSelectAllBtn = document.getElementById('tipMediaSelectAllBtn');
+  const tipMediaDeleteSelBtn = document.getElementById('tipMediaDeleteSelBtn');
+  const tipMediaSelCount = document.getElementById('tipMediaSelCount');
+  const tipMediaCancelSelBtn = document.getElementById('tipMediaCancelSelBtn');
   const tipMediaGrid = document.getElementById('tipMediaGrid');
+  let mediaSelectMode = false;
+  let selectedMediaIds = new Set();
   const tipFilesCount = document.getElementById('tipFilesCount');
   const tipFilesList = document.getElementById('tipFilesList');
   const tipLinksCount = document.getElementById('tipLinksCount');
   const tipLinksList = document.getElementById('tipLinksList');
+
+  // Lightbox DOM
+  const mediaLightboxModal = document.getElementById('mediaLightboxModal');
+  const lightboxTitle = document.getElementById('lightboxTitle');
+  const lightboxSub = document.getElementById('lightboxSub');
+  const lightboxDownloadBtn = document.getElementById('lightboxDownloadBtn');
+  const lightboxDeleteBtn = document.getElementById('lightboxDeleteBtn');
+  const lightboxCloseBtn = document.getElementById('lightboxCloseBtn');
+  const lightboxStage = document.getElementById('lightboxStage');
+  const lightboxPrevBtn = document.getElementById('lightboxPrevBtn');
+  const lightboxNextBtn = document.getElementById('lightboxNextBtn');
+  const lightboxContent = document.getElementById('lightboxContent');
+  let lightboxItems = [];
+  let lightboxIndex = 0;
 
   let teamInfoOpen = window.innerWidth > 1024;
   let pinnedRoomIds = new Set(JSON.parse(localStorage.getItem('samplechat_pinned_rooms') || '[]'));
@@ -140,8 +170,13 @@
   const editAccUsername = document.getElementById('editAccUsername');
   const editAccDisplayName = document.getElementById('editAccDisplayName');
   const editAccPassword = document.getElementById('editAccPassword');
+  const editAccAvatarPreview = document.getElementById('editAccAvatarPreview');
+  const editAccAvatarBtn = document.getElementById('editAccAvatarBtn');
+  const editAccAvatarClearBtn = document.getElementById('editAccAvatarClearBtn');
+  const editAccAvatarInput = document.getElementById('editAccAvatarInput');
   const editAccountError = document.getElementById('editAccountError');
   let editingInfoAgentId = null;
+  let editingAccAvatarUrl = '';
 
   // My Profile Modal DOM
   const openProfileBtn = document.getElementById('openProfileBtn');
@@ -153,7 +188,12 @@
   const profileDisplayName = document.getElementById('profileDisplayName');
   const profileCurrentPass = document.getElementById('profileCurrentPass');
   const profileNewPass = document.getElementById('profileNewPass');
+  const profileAvatarPreview = document.getElementById('profileAvatarPreview');
+  const profileAvatarBtn = document.getElementById('profileAvatarBtn');
+  const profileAvatarClearBtn = document.getElementById('profileAvatarClearBtn');
+  const profileAvatarInput = document.getElementById('profileAvatarInput');
   const profileModalError = document.getElementById('profileModalError');
+  let editingProfileAvatarUrl = '';
 
   // Group Modal DOM
   const groupModal = document.getElementById('groupModal');
@@ -169,6 +209,19 @@
   const groupModalError = document.getElementById('groupModalError');
   const submitGroupModalBtn = document.getElementById('submitGroupModalBtn');
   let selectedGroupMemberIds = new Set();
+
+  // Edit Group Info Modal DOM
+  const editGroupModal = document.getElementById('editGroupModal');
+  const closeEditGroupBtn = document.getElementById('closeEditGroupBtn');
+  const cancelEditGroupBtn = document.getElementById('cancelEditGroupBtn');
+  const editGroupForm = document.getElementById('editGroupForm');
+  const editGroupAvatarPreview = document.getElementById('editGroupAvatarPreview');
+  const editGroupAvatarBtn = document.getElementById('editGroupAvatarBtn');
+  const editGroupAvatarClearBtn = document.getElementById('editGroupAvatarClearBtn');
+  const editGroupAvatarInput = document.getElementById('editGroupAvatarInput');
+  const editGroupNameInput = document.getElementById('editGroupNameInput');
+  const editGroupError = document.getElementById('editGroupError');
+  let editingGroupAvatarUrl = '';
 
   const searchInput = document.getElementById('searchInput');
   const filterBtns = document.querySelectorAll('.filter-btn');
@@ -232,6 +285,7 @@
   const PERM_LABELS = {
     manage_inbox: 'Hộp thư',
     delete_conversation: 'Xoá chat',
+    delete_message: 'Xoá tin nhắn',
     manage_team: 'Nội bộ',
     manage_widget: 'Widget',
     manage_accounts: 'Tài khoản'
@@ -268,10 +322,64 @@
     createAccountCard.style.display = hasPerm('manage_accounts') ? 'block' : 'none';
   }
 
+  function saveNavState() {
+    if (!agent) return;
+    const state = {
+      tab: currentTab,
+      activeConvId,
+      activeTeamRoomId,
+      teamSidebarView,
+      currentFilter,
+      teamInfoOpen
+    };
+    localStorage.setItem(NAV_STATE_KEY, JSON.stringify(state));
+  }
+
+  function loadSavedNavState() {
+    if (window.location.hash) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    try {
+      return JSON.parse(localStorage.getItem(NAV_STATE_KEY) || '{}') || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function updateNavBrandAvatar() {
+    if (!navBrandAvatar || !agent) return;
+    const name = agent.display_name || agent.username || 'A';
+    navBrandAvatar.innerHTML = avatarContent(agent.avatar_url, name.charAt(0).toUpperCase());
+    navBrandAvatar.title = `${name} (@${agent.username}) — Bấm để sửa hồ sơ`;
+  }
+
   function showApp() {
     loginScreen.style.display = 'none';
     appShell.style.display = 'flex';
     agentDisplay.textContent = agent.display_name || agent.username;
+    updateNavBrandAvatar();
+
+    const saved = loadSavedNavState();
+    if (typeof saved.teamInfoOpen === 'boolean') {
+      teamInfoOpen = saved.teamInfoOpen;
+    }
+    if (saved.currentFilter && ['all', 'open', 'closed'].includes(saved.currentFilter)) {
+      currentFilter = saved.currentFilter;
+      document.querySelectorAll('.filter-btn[data-status]').forEach(b => {
+        b.classList.toggle('active', b.dataset.status === currentFilter);
+      });
+    }
+    if (saved.teamSidebarView && ['rooms', 'contacts'].includes(saved.teamSidebarView)) {
+      setTeamSidebarView(saved.teamSidebarView, false);
+    }
+    pendingRestoreConvId = saved.activeConvId ? Number(saved.activeConvId) : null;
+    pendingRestoreTeamRoomId = saved.activeTeamRoomId ? Number(saved.activeTeamRoomId) : null;
+
+    if (saved.tab) {
+      const targetBtn = document.querySelector(`.nav-btn[data-tab="${saved.tab}"]`);
+      if (targetBtn) targetBtn.click();
+    }
+
     applyPermissionsUI();
     connectSocket();
     if (hasPerm('manage_inbox')) loadConversations();
@@ -285,6 +393,8 @@
     token = '';
     agent = null;
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(NAV_STATE_KEY);
+    history.replaceState(null, '', window.location.pathname);
     if (socket) {
       socket.disconnect();
       socket = null;
@@ -334,10 +444,12 @@
       navBtns.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const tab = btn.dataset.tab;
+      currentTab = tab;
       tabInbox.style.display = tab === 'inbox' ? 'flex' : 'none';
       tabTeam.style.display = tab === 'team' ? 'flex' : 'none';
       tabAccounts.style.display = tab === 'accounts' ? 'block' : 'none';
       tabSettings.style.display = tab === 'settings' ? 'block' : 'none';
+      saveNavState();
       if (tab === 'team') {
         loadAgents();
         loadTeamRooms();
@@ -425,6 +537,7 @@
       if (updatedSelf && agent && updatedSelf.id === agent.id) {
         agent = updatedSelf;
         agentDisplay.textContent = agent.display_name || agent.username;
+        updateNavBrandAvatar();
         applyPermissionsUI();
       }
     });
@@ -440,6 +553,34 @@
         renderTeamActiveChat();
       }
       renderTeamRooms();
+    });
+
+    socket.on('internal:message_deleted', ({ roomId, messageId, room }) => {
+      if (room) upsertTeamRoom(room);
+      if (activeTeamRoomId === roomId) {
+        activeTeamMessages = activeTeamMessages.filter(m => m.id !== messageId);
+        renderTeamMessages();
+        if (mediaLightboxModal.style.display !== 'none') {
+          lightboxItems = getRoomMediaItems();
+          if (lightboxItems.length === 0) {
+            closeMediaLightbox();
+          } else {
+            lightboxIndex = Math.min(lightboxIndex, lightboxItems.length - 1);
+            renderLightbox();
+          }
+        }
+      }
+    });
+
+    socket.on('internal:message_recalled', ({ roomId, message, room }) => {
+      if (room) upsertTeamRoom(room);
+      if (activeTeamRoomId === roomId && message) {
+        const idx = activeTeamMessages.findIndex(m => m.id === message.id);
+        if (idx >= 0) {
+          activeTeamMessages[idx] = message;
+          renderTeamMessages();
+        }
+      }
     });
 
     socket.on('internal:new_message', ({ room, message }) => {
@@ -490,6 +631,13 @@
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
     conversations = await api(`/api/conversations?${params.toString()}`);
     renderConvList();
+    if (pendingRestoreConvId) {
+      const targetId = pendingRestoreConvId;
+      pendingRestoreConvId = null;
+      if (conversations.some(c => c.id === targetId)) {
+        selectConversation(targetId);
+      }
+    }
   }
 
   function formatShortTime(iso) {
@@ -555,6 +703,7 @@
 
   async function selectConversation(id) {
     activeConvId = id;
+    saveNavState();
     visitorTypingBar.style.display = 'none';
     appShell.classList.add('mobile-chat-open');
     visitorPanel.classList.remove('mobile-show');
@@ -678,9 +827,11 @@
 
   filterBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      filterBtns.forEach(b => b.classList.remove('active'));
+      if (!btn.dataset.status) return;
+      document.querySelectorAll('.filter-btn[data-status]').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       currentFilter = btn.dataset.status;
+      saveNavState();
       renderConvList();
     });
   });
@@ -841,16 +992,47 @@
     try {
       teamRooms = await api('/api/internal/rooms');
       renderTeamRooms();
+      if (pendingRestoreTeamRoomId) {
+        const targetId = pendingRestoreTeamRoomId;
+        pendingRestoreTeamRoomId = null;
+        if (teamRooms.some(r => r.id === targetId)) {
+          selectTeamRoom(targetId);
+        }
+      }
     } catch (_) {}
   }
 
+  function avatarContent(avatarUrl, fallback) {
+    if (avatarUrl) {
+      return `<img class="avatar-img" src="${escapeHtml(avatarUrl)}" alt="Avatar" />`;
+    }
+    return escapeHtml(fallback || 'A');
+  }
+
+  async function uploadImageFile(file) {
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': file.type || 'image/png',
+        'x-filename': encodeURIComponent(file.name || 'avatar.png'),
+        'x-mimetype': file.type || 'image/png'
+      },
+      body: file
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Tải ảnh thất bại');
+    return data.url;
+  }
+
   function getRoomDisplayInfo(room) {
-    if (!room) return { name: '', initial: 'A', online: false, sub: '' };
+    if (!room) return { name: '', initial: 'A', avatarUrl: '', online: false, sub: '' };
     if (room.type === 'group') {
       const names = (room.members || []).map(m => m.display_name).join(', ');
       return {
         name: room.name || 'Nhóm chat',
         initial: '👥',
+        avatarUrl: room.avatar_url || '',
         online: (room.members || []).some(m => m.id !== agent.id && m.online),
         sub: `${(room.members || []).length} thành viên: ${names}`
       };
@@ -860,6 +1042,7 @@
     return {
       name,
       initial: name.charAt(0).toUpperCase(),
+      avatarUrl: (other && other.avatar_url) || '',
       online: Boolean(other && other.online),
       sub: other ? `@${other.username} • ${other.role === 'admin' ? 'Admin' : 'Nhân viên'}` : ''
     };
@@ -880,7 +1063,7 @@
     }
   }
 
-  function setTeamSidebarView(view) {
+  function setTeamSidebarView(view, shouldSave = true) {
     teamSidebarView = view;
     if (teamSidebarTabs) {
       teamSidebarTabs.querySelectorAll('.filter-btn').forEach(b => {
@@ -889,6 +1072,7 @@
     }
     teamRoomList.style.display = view === 'rooms' ? 'block' : 'none';
     teamMembersList.style.display = view === 'contacts' ? 'block' : 'none';
+    if (shouldSave) saveNavState();
   }
 
   if (teamSidebarTabs) {
@@ -922,7 +1106,7 @@
       const roleLabel = a.role === 'admin' ? 'Admin' : 'Nhân viên';
       item.innerHTML = `
         <div class="conv-avatar">
-          ${escapeHtml((a.display_name || a.username).charAt(0).toUpperCase())}
+          ${avatarContent(a.avatar_url, (a.display_name || a.username).charAt(0).toUpperCase())}
           <span class="online-dot ${a.online ? 'on' : ''}"></span>
         </div>
         <div class="conv-body">
@@ -972,7 +1156,7 @@
       item.onclick = () => selectTeamRoom(room.id);
       item.innerHTML = `
         <div class="conv-avatar">
-          ${escapeHtml(info.initial)}
+          ${avatarContent(info.avatarUrl, info.initial)}
           <span class="online-dot ${info.online ? 'on' : ''}"></span>
         </div>
         <div class="conv-body">
@@ -1003,6 +1187,9 @@
 
   async function selectTeamRoom(roomId) {
     activeTeamRoomId = roomId;
+    mediaSelectMode = false;
+    selectedMediaIds.clear();
+    saveNavState();
     teamTypingBar.style.display = 'none';
     appShell.classList.add('mobile-team-open');
     renderTeamRooms();
@@ -1016,7 +1203,7 @@
   function updateTeamActiveHeader(room) {
     if (!room) return;
     const info = getRoomDisplayInfo(room);
-    teamActiveAvatar.textContent = info.initial;
+    teamActiveAvatar.innerHTML = avatarContent(info.avatarUrl, info.initial);
     teamActiveName.textContent = info.name;
     teamActiveTag.textContent = room.type === 'group' ? 'Nhóm' : (info.online ? 'Online' : 'Offline');
     teamActiveTag.className = `status-tag ${room.type === 'group' || info.online ? 'online' : 'offline'}`;
@@ -1067,14 +1254,17 @@
     tipDeleteGroupBtn.style.display = isGroup && (agent.role === 'admin' || room.created_by === agent.id) ? 'flex' : 'none';
     tipMembersSection.style.display = isGroup ? 'block' : 'none';
 
-    // Avatar collage for groups, single avatar for 1-1
-    if (isGroup) {
+    // Avatar collage for groups (or custom group avatar), single avatar for 1-1
+    tipAvatarEditBtn.style.display = isGroup ? 'flex' : 'none';
+    if (isGroup && room.avatar_url) {
+      tipAvatarWrap.innerHTML = `<div class="tip-single-avatar">${avatarContent(room.avatar_url, '👥')}</div>`;
+    } else if (isGroup) {
       const members = (room.members || []).slice(0, 4);
       tipAvatarWrap.innerHTML = `<div class="tip-collage">${members.map(m =>
-        `<div class="tip-collage-item">${escapeHtml((m.display_name || m.username).charAt(0).toUpperCase())}</div>`
+        `<div class="tip-collage-item">${avatarContent(m.avatar_url, (m.display_name || m.username).charAt(0).toUpperCase())}</div>`
       ).join('')}</div>`;
     } else {
-      tipAvatarWrap.innerHTML = `<div class="tip-single-avatar">${escapeHtml(info.initial)}</div>`;
+      tipAvatarWrap.innerHTML = `<div class="tip-single-avatar">${avatarContent(info.avatarUrl, info.initial)}</div>`;
     }
 
     // Mute & Pin state
@@ -1102,7 +1292,7 @@
         mRow.innerHTML = `
           <div class="tip-member-left">
             <div class="conv-avatar" style="width:28px;height:28px;font-size:11.5px;">
-              ${escapeHtml((m.display_name || m.username).charAt(0).toUpperCase())}
+              ${avatarContent(m.avatar_url, (m.display_name || m.username).charAt(0).toUpperCase())}
               <span class="online-dot ${m.online ? 'on' : ''}"></span>
             </div>
             <div style="min-width:0;">
@@ -1124,31 +1314,77 @@
     }
 
     // Extract Media (images & videos excluding stickers), Files, and Links from activeTeamMessages
-    const mediaMsgs = activeTeamMessages.filter(m =>
-      (m.msg_type === 'image' || m.msg_type === 'video') && m.file_url && !m.file_url.startsWith('/stickers/')
-    ).reverse();
+    const mediaMsgs = getRoomMediaItems();
+    const deletableMsgs = hasPerm('delete_message') ? mediaMsgs : [];
     tipMediaCount.textContent = mediaMsgs.length ? `(${mediaMsgs.length})` : '';
+
+    if (deletableMsgs.length > 0) {
+      tipMediaToolbar.style.display = 'flex';
+      tipMediaSelectBtn.style.display = mediaSelectMode ? 'none' : 'inline-block';
+      tipMediaBulkActions.style.display = mediaSelectMode ? 'flex' : 'none';
+      tipMediaSelCount.textContent = String(selectedMediaIds.size);
+    } else {
+      mediaSelectMode = false;
+      selectedMediaIds.clear();
+      tipMediaToolbar.style.display = 'none';
+    }
+
     if (mediaMsgs.length === 0) {
       tipMediaGrid.style.display = 'block';
       tipMediaGrid.innerHTML = '<div class="tip-empty-note">Chưa có Ảnh/Video nào trong hội thoại</div>';
     } else {
       tipMediaGrid.style.display = 'grid';
       tipMediaGrid.innerHTML = '';
-      mediaMsgs.slice(0, 9).forEach(m => {
+      mediaMsgs.slice(0, 12).forEach(m => {
+        const canDelete = hasPerm('delete_message');
+        const isSelected = selectedMediaIds.has(m.id);
+        const wrap = document.createElement('div');
+        wrap.className = `tip-media-item${mediaSelectMode && canDelete ? ' selecting' : ''}${isSelected ? ' selected' : ''}`;
+
+        const handleMediaClick = () => {
+          if (mediaSelectMode) {
+            if (!canDelete) return;
+            if (selectedMediaIds.has(m.id)) selectedMediaIds.delete(m.id);
+            else selectedMediaIds.add(m.id);
+            renderTeamInfoPanel(room);
+          } else {
+            openMediaLightbox(m.id);
+          }
+        };
+
         if (m.msg_type === 'image') {
           const img = document.createElement('img');
           img.className = 'tip-media-thumb';
           img.src = m.file_url;
           img.alt = m.file_name || 'Ảnh';
-          img.onclick = () => window.open(m.file_url, '_blank');
-          tipMediaGrid.appendChild(img);
+          img.onclick = handleMediaClick;
+          wrap.appendChild(img);
         } else {
           const vid = document.createElement('video');
           vid.className = 'tip-media-thumb';
           vid.src = m.file_url;
-          vid.onclick = () => window.open(m.file_url, '_blank');
-          tipMediaGrid.appendChild(vid);
+          vid.onclick = handleMediaClick;
+          wrap.appendChild(vid);
         }
+
+        if (mediaSelectMode && canDelete) {
+          const checkBadge = document.createElement('span');
+          checkBadge.className = 'tip-media-check';
+          checkBadge.textContent = isSelected ? '✓' : '';
+          wrap.appendChild(checkBadge);
+        } else if (canDelete) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'tip-media-del';
+          delBtn.title = 'Xoá';
+          delBtn.textContent = '✕';
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            deleteInternalMessage(m.id);
+          };
+          wrap.appendChild(delBtn);
+        }
+        tipMediaGrid.appendChild(wrap);
       });
     }
 
@@ -1194,11 +1430,13 @@
 
   toggleTeamInfoBtn.onclick = () => {
     teamInfoOpen = !teamInfoOpen;
+    saveNavState();
     const room = teamRooms.find(r => r.id === activeTeamRoomId);
     renderTeamInfoPanel(room);
   };
   closeTeamInfoBtn.onclick = () => {
     teamInfoOpen = false;
+    saveNavState();
     renderTeamInfoPanel(null);
   };
 
@@ -1223,15 +1461,87 @@
   tipAddMemberBtn.onclick = () => openGroupModal('add');
   tipDeleteGroupBtn.onclick = () => deleteTeamRoomBtn.click();
 
-  tipRenameBtn.onclick = async () => {
+  function openEditGroupModal() {
     const room = teamRooms.find(r => r.id === activeTeamRoomId);
     if (!room || room.type !== 'group') return;
-    const newName = prompt('Nhập tên nhóm mới:', room.name || '');
-    if (!newName || !newName.trim() || newName.trim() === room.name) return;
+    editGroupNameInput.value = room.name || '';
+    editingGroupAvatarUrl = room.avatar_url || '';
+    renderAvatarPreview(editGroupAvatarPreview, editGroupAvatarClearBtn, editingGroupAvatarUrl, '👥');
+    editGroupError.style.display = 'none';
+    editGroupModal.style.display = 'flex';
+    setTimeout(() => editGroupNameInput.focus(), 50);
+  }
+
+  tipRenameBtn.onclick = openEditGroupModal;
+  teamActiveAvatar.style.cursor = 'pointer';
+  teamActiveAvatar.onclick = () => {
+    const room = teamRooms.find(r => r.id === activeTeamRoomId);
+    if (room && room.type === 'group') openEditGroupModal();
+  };
+  teamActiveName.style.cursor = 'pointer';
+  teamActiveName.onclick = () => {
+    const room = teamRooms.find(r => r.id === activeTeamRoomId);
+    if (room && room.type === 'group') openEditGroupModal();
+  };
+
+  closeEditGroupBtn.onclick = () => { editGroupModal.style.display = 'none'; };
+  cancelEditGroupBtn.onclick = () => { editGroupModal.style.display = 'none'; };
+  editGroupAvatarBtn.onclick = () => editGroupAvatarInput.click();
+  editGroupAvatarClearBtn.onclick = () => {
+    editingGroupAvatarUrl = '';
+    renderAvatarPreview(editGroupAvatarPreview, editGroupAvatarClearBtn, '', '👥');
+  };
+  editGroupAvatarInput.onchange = async () => {
+    const file = editGroupAvatarInput.files && editGroupAvatarInput.files[0];
+    editGroupAvatarInput.value = '';
+    if (!file) return;
     try {
-      const updated = await api(`/api/internal/rooms/${room.id}`, {
+      editingGroupAvatarUrl = await uploadImageFile(file);
+      renderAvatarPreview(editGroupAvatarPreview, editGroupAvatarClearBtn, editingGroupAvatarUrl, '👥');
+    } catch (err) {
+      editGroupError.textContent = err.message;
+      editGroupError.style.display = 'block';
+    }
+  };
+  editGroupForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeTeamRoomId) return;
+    editGroupError.style.display = 'none';
+    const cleanName = editGroupNameInput.value.trim();
+    if (!cleanName) {
+      editGroupError.textContent = 'Vui lòng nhập tên nhóm.';
+      editGroupError.style.display = 'block';
+      return;
+    }
+    try {
+      const updated = await api(`/api/internal/rooms/${activeTeamRoomId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ name: newName.trim() })
+        body: JSON.stringify({ name: cleanName, avatar_url: editingGroupAvatarUrl })
+      });
+      editGroupModal.style.display = 'none';
+      upsertTeamRoom(updated);
+      renderTeamInfoPanel(updated);
+    } catch (err) {
+      editGroupError.textContent = err.message;
+      editGroupError.style.display = 'block';
+    }
+  });
+
+  tipAvatarEditBtn.onclick = () => {
+    const room = teamRooms.find(r => r.id === activeTeamRoomId);
+    if (!room || room.type !== 'group') return;
+    tipGroupAvatarInput.click();
+  };
+
+  tipGroupAvatarInput.onchange = async () => {
+    const file = tipGroupAvatarInput.files && tipGroupAvatarInput.files[0];
+    tipGroupAvatarInput.value = '';
+    if (!file || !activeTeamRoomId) return;
+    try {
+      const url = await uploadImageFile(file);
+      const updated = await api(`/api/internal/rooms/${activeTeamRoomId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ avatar_url: url })
       });
       upsertTeamRoom(updated);
       renderTeamInfoPanel(updated);
@@ -1246,6 +1556,122 @@
     });
   });
 
+  tipMediaSelectBtn.onclick = () => {
+    mediaSelectMode = true;
+    selectedMediaIds.clear();
+    renderTeamInfoPanel(teamRooms.find(r => r.id === activeTeamRoomId));
+  };
+  tipMediaCancelSelBtn.onclick = () => {
+    mediaSelectMode = false;
+    selectedMediaIds.clear();
+    renderTeamInfoPanel(teamRooms.find(r => r.id === activeTeamRoomId));
+  };
+  tipMediaSelectAllBtn.onclick = () => {
+    const deletable = hasPerm('delete_message') ? getRoomMediaItems().slice(0, 12) : [];
+    if (selectedMediaIds.size === deletable.length) {
+      selectedMediaIds.clear();
+    } else {
+      deletable.forEach(m => selectedMediaIds.add(m.id));
+    }
+    renderTeamInfoPanel(teamRooms.find(r => r.id === activeTeamRoomId));
+  };
+  tipMediaDeleteSelBtn.onclick = async () => {
+    const ids = Array.from(selectedMediaIds);
+    if (ids.length === 0) {
+      alert('Vui lòng chọn ít nhất 1 ảnh/video để xoá.');
+      return;
+    }
+    if (!confirm(`Bạn có chắc muốn xoá ${ids.length} ảnh/video đã chọn?`)) return;
+    try {
+      await api('/api/internal/messages/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ messageIds: ids })
+      });
+      mediaSelectMode = false;
+      selectedMediaIds.clear();
+      renderTeamInfoPanel(teamRooms.find(r => r.id === activeTeamRoomId));
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  // Media Lightbox & Delete
+  function getRoomMediaItems() {
+    return activeTeamMessages.filter(m =>
+      (m.msg_type === 'image' || m.msg_type === 'video') && m.file_url && !m.file_url.startsWith('/stickers/')
+    ).reverse();
+  }
+
+  function openMediaLightbox(msgId) {
+    lightboxItems = getRoomMediaItems();
+    if (lightboxItems.length === 0) return;
+    const idx = lightboxItems.findIndex(m => m.id === msgId);
+    lightboxIndex = idx >= 0 ? idx : 0;
+    renderLightbox();
+    mediaLightboxModal.style.display = 'flex';
+  }
+
+  function closeMediaLightbox() {
+    mediaLightboxModal.style.display = 'none';
+    lightboxContent.innerHTML = '';
+  }
+
+  function renderLightbox() {
+    const item = lightboxItems[lightboxIndex];
+    if (!item) return;
+    lightboxTitle.textContent = item.file_name || (item.msg_type === 'video' ? 'Video' : 'Hình ảnh');
+    lightboxSub.textContent = `${item.sender_name} • ${new Date(item.created_at).toLocaleString()} (${lightboxIndex + 1}/${lightboxItems.length})`;
+    lightboxDownloadBtn.href = item.file_url;
+    lightboxDownloadBtn.download = item.file_name || 'media';
+
+    const canDelete = hasPerm('delete_message');
+    lightboxDeleteBtn.style.display = canDelete ? 'inline-flex' : 'none';
+    lightboxPrevBtn.style.display = lightboxItems.length > 1 ? 'flex' : 'none';
+    lightboxNextBtn.style.display = lightboxItems.length > 1 ? 'flex' : 'none';
+
+    if (item.msg_type === 'video') {
+      lightboxContent.innerHTML = `<video src="${escapeHtml(item.file_url)}" controls autoplay playsinline></video>`;
+    } else {
+      lightboxContent.innerHTML = `<img src="${escapeHtml(item.file_url)}" alt="${escapeHtml(item.file_name || 'Hình ảnh')}" />`;
+    }
+  }
+
+  async function deleteInternalMessage(msgId) {
+    if (!confirm('Bạn có chắc muốn xoá hình ảnh/video này?')) return;
+    try {
+      await api(`/api/internal/messages/${msgId}`, { method: 'DELETE' });
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  lightboxCloseBtn.onclick = closeMediaLightbox;
+  lightboxStage.onclick = (e) => {
+    if (e.target === lightboxStage) closeMediaLightbox();
+  };
+  lightboxPrevBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (lightboxItems.length < 2) return;
+    lightboxIndex = (lightboxIndex - 1 + lightboxItems.length) % lightboxItems.length;
+    renderLightbox();
+  };
+  lightboxNextBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (lightboxItems.length < 2) return;
+    lightboxIndex = (lightboxIndex + 1) % lightboxItems.length;
+    renderLightbox();
+  };
+  lightboxDeleteBtn.onclick = () => {
+    const item = lightboxItems[lightboxIndex];
+    if (item) deleteInternalMessage(item.id);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (mediaLightboxModal.style.display === 'none') return;
+    if (e.key === 'Escape') closeMediaLightbox();
+    else if (e.key === 'ArrowLeft') lightboxPrevBtn.click();
+    else if (e.key === 'ArrowRight') lightboxNextBtn.click();
+  });
+
   function formatFileSize(bytes) {
     if (!bytes) return '0 B';
     if (bytes < 1024) return `${bytes} B`;
@@ -1258,47 +1684,75 @@
     return escaped.replace(/@([^\s@<>"']+)/g, '<span class="mention-tag">@$1</span>');
   }
 
+  async function recallInternalMessage(msgId) {
+    if (!confirm('Thu hồi tin nhắn này với mọi người?')) return;
+    try {
+      await api(`/api/internal/messages/${msgId}/recall`, { method: 'POST' });
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
   function renderTeamMessages() {
     teamMessageList.innerHTML = '';
     activeTeamMessages.forEach(m => {
       const isMine = m.sender_id === agent.id;
       const div = document.createElement('div');
-      const isSticker = m.msg_type === 'image' && m.file_url && m.file_url.startsWith('/stickers/');
+      const isRecalled = Boolean(m.is_recalled);
+      const isSticker = !isRecalled && m.msg_type === 'image' && m.file_url && m.file_url.startsWith('/stickers/');
       div.className = `msg-item ${isMine ? 'agent' : 'visitor'}${isSticker ? ' is-sticker' : ''}`;
       const time = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       let bodyHtml = '';
-      if (isSticker) {
-        bodyHtml += `<img class="msg-sticker-img" src="${escapeHtml(m.file_url)}" alt="${escapeHtml(m.file_name || 'Sticker')}" />`;
-      } else if (m.msg_type === 'image' && m.file_url) {
-        bodyHtml += `<img class="msg-media-img" src="${escapeHtml(m.file_url)}" alt="${escapeHtml(m.file_name || 'Ảnh')}" onclick="window.open('${escapeHtml(m.file_url)}','_blank')" />`;
-      } else if (m.msg_type === 'video' && m.file_url) {
-        bodyHtml += `<video class="msg-media-video" src="${escapeHtml(m.file_url)}" controls playsinline></video>`;
-      } else if (m.msg_type === 'file' && m.file_url) {
-        bodyHtml += `
-          <a class="msg-file-card" href="${escapeHtml(m.file_url)}" download="${escapeHtml(m.file_name || 'file')}" target="_blank">
-            <span class="msg-file-icon">📄</span>
-            <div class="msg-file-info">
-              <div class="msg-file-name">${escapeHtml(m.file_name || 'Tệp đính kèm')}</div>
-              <div class="msg-file-size">${formatFileSize(m.file_size)}</div>
-            </div>
-          </a>
-        `;
-      }
-      if (m.content) {
-        const trimmed = m.content.trim();
-        const isEmojiOnly = /^(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]+)$/u.test(trimmed) && [...trimmed].length <= 4;
-        bodyHtml += `<div class="zalo-msg-text${isEmojiOnly ? ' emoji-only' : ''}">${formatTeamMessageText(m.content)}</div>`;
+      if (isRecalled) {
+        bodyHtml = '<div class="msg-recalled-text">Tin nhắn đã được thu hồi</div>';
+      } else {
+        if (isSticker) {
+          bodyHtml += `<img class="msg-sticker-img" src="${escapeHtml(m.file_url)}" alt="${escapeHtml(m.file_name || 'Sticker')}" />`;
+        } else if (m.msg_type === 'image' && m.file_url) {
+          bodyHtml += `<img class="msg-media-img" data-media-id="${m.id}" src="${escapeHtml(m.file_url)}" alt="${escapeHtml(m.file_name || 'Ảnh')}" />`;
+        } else if (m.msg_type === 'video' && m.file_url) {
+          bodyHtml += `<video class="msg-media-video" src="${escapeHtml(m.file_url)}" controls playsinline></video>`;
+        } else if (m.msg_type === 'file' && m.file_url) {
+          bodyHtml += `
+            <a class="msg-file-card" href="${escapeHtml(m.file_url)}" download="${escapeHtml(m.file_name || 'file')}" target="_blank">
+              <span class="msg-file-icon">📄</span>
+              <div class="msg-file-info">
+                <div class="msg-file-name">${escapeHtml(m.file_name || 'Tệp đính kèm')}</div>
+                <div class="msg-file-size">${formatFileSize(m.file_size)}</div>
+              </div>
+            </a>
+          `;
+        }
+        if (m.content) {
+          const trimmed = m.content.trim();
+          const isEmojiOnly = /^(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]+)$/u.test(trimmed) && [...trimmed].length <= 4;
+          bodyHtml += `<div class="zalo-msg-text${isEmojiOnly ? ' emoji-only' : ''}">${formatTeamMessageText(m.content)}</div>`;
+        }
       }
 
+      const msgAgeMs = Date.now() - new Date(m.created_at).getTime();
+      const canRecall = !isRecalled && isMine && (!Number.isFinite(msgAgeMs) || msgAgeMs <= 60 * 60 * 1000);
+      const recallBtnHtml = canRecall
+        ? `<button type="button" class="msg-recall-btn" title="Thu hồi tin nhắn">↺ Thu hồi</button>`
+        : '';
+
       const avatarHtml = !isMine
-        ? `<div class="zalo-msg-avatar">${escapeHtml((m.sender_name || 'A').charAt(0).toUpperCase())}</div>`
+        ? `<div class="zalo-msg-avatar">${avatarContent(m.sender_avatar, (m.sender_name || 'A').charAt(0).toUpperCase())}</div>`
         : '';
       const senderLabelHtml = !isMine
         ? `<div class="msg-sender-label">${escapeHtml(m.sender_name)}</div>`
         : '';
 
-      div.innerHTML = `${avatarHtml}<div class="zalo-msg-col">${senderLabelHtml}<div class="msg-bubble">${bodyHtml}<div class="zalo-msg-time">${time}</div></div></div>`;
+      div.innerHTML = `${avatarHtml}<div class="zalo-msg-col">${senderLabelHtml}<div class="zalo-msg-bubble-row"><div class="msg-bubble">${bodyHtml}<div class="zalo-msg-time">${time}</div></div>${recallBtnHtml}</div></div>`;
+      const mediaImg = div.querySelector('.msg-media-img');
+      if (mediaImg) {
+        mediaImg.onclick = () => openMediaLightbox(m.id);
+      }
+      const recallBtn = div.querySelector('.msg-recall-btn');
+      if (recallBtn) {
+        recallBtn.onclick = () => recallInternalMessage(m.id);
+      }
       teamMessageList.appendChild(div);
     });
     teamMessageList.scrollTop = teamMessageList.scrollHeight;
@@ -1971,8 +2425,8 @@
   function syncPermGridByRole(roleVal, gridEl, customPerms, summaryEl) {
     const isAdmin = roleVal === 'admin';
     const defaults = isAdmin
-      ? { manage_inbox: true, delete_conversation: true, manage_team: true, manage_widget: true, manage_accounts: true }
-      : { manage_inbox: true, delete_conversation: false, manage_team: true, manage_widget: false, manage_accounts: false };
+      ? { manage_inbox: true, delete_conversation: true, delete_message: true, manage_team: true, manage_widget: true, manage_accounts: true }
+      : { manage_inbox: true, delete_conversation: false, delete_message: false, manage_team: true, manage_widget: false, manage_accounts: false };
     const perms = customPerms || defaults;
     gridEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
       cb.checked = isAdmin ? true : Boolean(perms[cb.value]);
@@ -2083,7 +2537,7 @@
       row.innerHTML = `
         <div class="account-info">
           <div class="conv-avatar">
-            ${escapeHtml((a.display_name || a.username).charAt(0).toUpperCase())}
+            ${avatarContent(a.avatar_url, (a.display_name || a.username).charAt(0).toUpperCase())}
             <span class="online-dot ${a.online ? 'on' : ''}"></span>
           </div>
           <div>
@@ -2142,15 +2596,40 @@
     });
   }
 
+  function renderAvatarPreview(el, clearBtn, url, fallbackName) {
+    const initial = (fallbackName || 'A').charAt(0).toUpperCase();
+    el.innerHTML = avatarContent(url, initial);
+    if (clearBtn) clearBtn.style.display = url ? 'inline-block' : 'none';
+  }
+
   function openEditAccountModal(targetAgent) {
     editingInfoAgentId = targetAgent.id;
     editAccountTitle.textContent = `Sửa tài khoản: @${targetAgent.username}`;
     editAccUsername.value = targetAgent.username || '';
     editAccDisplayName.value = targetAgent.display_name || '';
     editAccPassword.value = '';
+    editingAccAvatarUrl = targetAgent.avatar_url || '';
+    renderAvatarPreview(editAccAvatarPreview, editAccAvatarClearBtn, editingAccAvatarUrl, targetAgent.display_name || targetAgent.username);
     editAccountError.style.display = 'none';
     editAccountModal.style.display = 'flex';
   }
+  editAccAvatarBtn.onclick = () => editAccAvatarInput.click();
+  editAccAvatarClearBtn.onclick = () => {
+    editingAccAvatarUrl = '';
+    renderAvatarPreview(editAccAvatarPreview, editAccAvatarClearBtn, '', editAccDisplayName.value || editAccUsername.value);
+  };
+  editAccAvatarInput.onchange = async () => {
+    const file = editAccAvatarInput.files && editAccAvatarInput.files[0];
+    editAccAvatarInput.value = '';
+    if (!file) return;
+    try {
+      editingAccAvatarUrl = await uploadImageFile(file);
+      renderAvatarPreview(editAccAvatarPreview, editAccAvatarClearBtn, editingAccAvatarUrl, editAccDisplayName.value || editAccUsername.value);
+    } catch (err) {
+      editAccountError.textContent = err.message;
+      editAccountError.style.display = 'block';
+    }
+  };
   closeEditAccountBtn.onclick = () => { editAccountModal.style.display = 'none'; };
   cancelEditAccountBtn.onclick = () => { editAccountModal.style.display = 'none'; };
 
@@ -2161,7 +2640,8 @@
     try {
       const body = {
         username: editAccUsername.value.trim(),
-        display_name: editAccDisplayName.value.trim()
+        display_name: editAccDisplayName.value.trim(),
+        avatar_url: editingAccAvatarUrl
       };
       if (editAccPassword.value) {
         body.password = editAccPassword.value;
@@ -2172,6 +2652,7 @@
       });
       editAccountModal.style.display = 'none';
       await loadAgents();
+      if (hasPerm('manage_team')) await loadTeamRooms();
     } catch (err) {
       editAccountError.textContent = err.message;
       editAccountError.style.display = 'block';
@@ -2179,14 +2660,35 @@
   });
 
   // My Profile & Change Password
-  openProfileBtn.onclick = () => {
+  const openMyProfile = () => {
     if (!agent) return;
     profileUsername.value = agent.username || '';
     profileDisplayName.value = agent.display_name || '';
     profileCurrentPass.value = '';
     profileNewPass.value = '';
+    editingProfileAvatarUrl = agent.avatar_url || '';
+    renderAvatarPreview(profileAvatarPreview, profileAvatarClearBtn, editingProfileAvatarUrl, agent.display_name || agent.username);
     profileModalError.style.display = 'none';
     profileModal.style.display = 'flex';
+  };
+  openProfileBtn.onclick = openMyProfile;
+  if (navBrandAvatar) navBrandAvatar.onclick = openMyProfile;
+  profileAvatarBtn.onclick = () => profileAvatarInput.click();
+  profileAvatarClearBtn.onclick = () => {
+    editingProfileAvatarUrl = '';
+    renderAvatarPreview(profileAvatarPreview, profileAvatarClearBtn, '', profileDisplayName.value || profileUsername.value);
+  };
+  profileAvatarInput.onchange = async () => {
+    const file = profileAvatarInput.files && profileAvatarInput.files[0];
+    profileAvatarInput.value = '';
+    if (!file) return;
+    try {
+      editingProfileAvatarUrl = await uploadImageFile(file);
+      renderAvatarPreview(profileAvatarPreview, profileAvatarClearBtn, editingProfileAvatarUrl, profileDisplayName.value || profileUsername.value);
+    } catch (err) {
+      profileModalError.textContent = err.message;
+      profileModalError.style.display = 'block';
+    }
   };
   closeProfileModalBtn.onclick = () => { profileModal.style.display = 'none'; };
   cancelProfileModalBtn.onclick = () => { profileModal.style.display = 'none'; };
@@ -2197,11 +2699,15 @@
     try {
       const updated = await api('/api/auth/me', {
         method: 'PATCH',
-        body: JSON.stringify({ display_name: profileDisplayName.value.trim() })
+        body: JSON.stringify({
+          display_name: profileDisplayName.value.trim(),
+          avatar_url: editingProfileAvatarUrl
+        })
       });
       if (updated && updated.agent) {
         agent = updated.agent;
         agentDisplay.textContent = agent.display_name || agent.username;
+        updateNavBrandAvatar();
       }
       if (profileCurrentPass.value || profileNewPass.value) {
         await api('/api/auth/change-password', {
@@ -2214,6 +2720,7 @@
       }
       profileModal.style.display = 'none';
       await loadAgents();
+      if (hasPerm('manage_team')) await loadTeamRooms();
     } catch (err) {
       profileModalError.textContent = err.message;
       profileModalError.style.display = 'block';

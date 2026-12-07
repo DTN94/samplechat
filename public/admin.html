@@ -40,9 +40,7 @@
   <div id="appShell" class="app-shell" style="display:none;">
     <!-- Left Nav Rail -->
     <aside class="nav-rail">
-      <div class="nav-brand" title="SampleChat">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-      </div>
+      <div id="navBrandAvatar" class="nav-brand" title="Hồ sơ cá nhân">A</div>
       <nav class="nav-items">
         <button class="nav-btn active" data-tab="inbox" title="Hộp thư khách hàng">
           <span class="nav-svg"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>
@@ -264,7 +262,11 @@
         <div class="tip-scroll">
           <!-- Profile & 4 quick actions -->
           <div class="tip-hero">
-            <div id="tipAvatarWrap" class="tip-avatar-wrap"></div>
+            <div class="tip-avatar-box">
+              <div id="tipAvatarWrap" class="tip-avatar-wrap"></div>
+              <button type="button" id="tipAvatarEditBtn" class="tip-avatar-cam-btn" title="Đổi ảnh đại diện nhóm" style="display:none;">📷</button>
+              <input type="file" id="tipGroupAvatarInput" accept="image/*" style="display:none;" />
+            </div>
             <div class="tip-name-row">
               <strong id="tipRoomName">Nhóm chat</strong>
               <button type="button" id="tipRenameBtn" class="tip-edit-btn" title="Đổi tên nhóm" style="display:none;">
@@ -316,6 +318,14 @@
               <span class="tip-chevron">▾</span>
             </button>
             <div class="tip-section-body" id="tipMediaBody">
+              <div id="tipMediaToolbar" class="tip-media-toolbar" style="display:none;">
+                <button type="button" id="tipMediaSelectBtn" class="tip-mini-btn">☑️ Chọn nhiều</button>
+                <div id="tipMediaBulkActions" class="tip-media-bulk" style="display:none;">
+                  <button type="button" id="tipMediaSelectAllBtn" class="tip-mini-btn">Tất cả</button>
+                  <button type="button" id="tipMediaDeleteSelBtn" class="tip-mini-btn danger">🗑️ Xoá (<span id="tipMediaSelCount">0</span>)</button>
+                  <button type="button" id="tipMediaCancelSelBtn" class="tip-mini-btn">Huỷ</button>
+                </div>
+              </div>
               <div id="tipMediaGrid" class="tip-media-grid"></div>
             </div>
           </div>
@@ -425,6 +435,16 @@
                       </div>
                     </div>
                     <span class="perm-switch"><input type="checkbox" name="perm" value="manage_team" checked /><span class="perm-slider"></span></span>
+                  </label>
+                  <label class="perm-row">
+                    <div class="perm-row-left">
+                      <span class="perm-icon">🧹</span>
+                      <div>
+                        <div class="perm-title">Xoá tin nhắn & Ảnh/Video</div>
+                        <div class="perm-desc">Cho phép xoá ảnh/video và tệp trong hội thoại</div>
+                      </div>
+                    </div>
+                    <span class="perm-switch"><input type="checkbox" name="perm" value="delete_message" checked /><span class="perm-slider"></span></span>
                   </label>
                 </div>
 
@@ -549,6 +569,37 @@
     </div>
   </div>
 
+  <!-- Edit Group Info Modal -->
+  <div id="editGroupModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card zalo-modal">
+      <div class="zalo-modal-header">
+        <h3>Chỉnh sửa thông tin nhóm</h3>
+        <button type="button" id="closeEditGroupBtn" class="modal-close" title="Đóng">✕</button>
+      </div>
+      <form id="editGroupForm" class="zalo-modal-form">
+        <div style="padding:16px 20px;">
+          <div class="avatar-upload-row">
+            <div id="editGroupAvatarPreview" class="avatar-preview-circle">👥</div>
+            <div class="avatar-upload-actions">
+              <button type="button" id="editGroupAvatarBtn" class="btn-outline btn-xs">📷 Đổi ảnh nhóm</button>
+              <button type="button" id="editGroupAvatarClearBtn" class="btn-outline btn-xs" style="display:none;">Xoá ảnh</button>
+              <input type="file" id="editGroupAvatarInput" accept="image/*" style="display:none;" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Tên nhóm *</label>
+            <input type="text" id="editGroupNameInput" placeholder="Nhập tên nhóm..." required />
+          </div>
+          <div id="editGroupError" class="error-msg" style="display:none;margin-top:10px;"></div>
+        </div>
+        <div class="zalo-modal-footer">
+          <button type="button" id="cancelEditGroupBtn" class="btn-outline">Huỷ</button>
+          <button type="submit" class="btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="permModal" class="modal-backdrop" style="display:none;">
     <div class="modal-card zalo-modal">
       <div class="zalo-modal-header">
@@ -615,6 +666,16 @@
                   </div>
                   <span class="perm-switch"><input type="checkbox" value="manage_team" /><span class="perm-slider"></span></span>
                 </label>
+                <label class="perm-row">
+                  <div class="perm-row-left">
+                    <span class="perm-icon">🧹</span>
+                    <div>
+                      <div class="perm-title">Xoá tin nhắn & Ảnh/Video</div>
+                      <div class="perm-desc">Cho phép xoá ảnh/video và tệp trong hội thoại</div>
+                    </div>
+                  </div>
+                  <span class="perm-switch"><input type="checkbox" value="delete_message" /><span class="perm-slider"></span></span>
+                </label>
               </div>
               <div class="perm-group-title">Quản trị hệ thống</div>
               <div class="perm-list">
@@ -660,6 +721,14 @@
       </div>
       <form id="editAccountForm" class="zalo-modal-form">
         <div style="padding:16px 20px;">
+          <div class="avatar-upload-row">
+            <div id="editAccAvatarPreview" class="avatar-preview-circle">A</div>
+            <div class="avatar-upload-actions">
+              <button type="button" id="editAccAvatarBtn" class="btn-outline btn-xs">📷 Đổi ảnh đại diện</button>
+              <button type="button" id="editAccAvatarClearBtn" class="btn-outline btn-xs" style="display:none;">Xoá ảnh</button>
+              <input type="file" id="editAccAvatarInput" accept="image/*" style="display:none;" />
+            </div>
+          </div>
           <div class="form-group">
             <label>Tên đăng nhập *</label>
             <input type="text" id="editAccUsername" required minlength="3" />
@@ -691,6 +760,14 @@
       </div>
       <form id="profileModalForm" class="zalo-modal-form">
         <div style="padding:16px 20px;">
+          <div class="avatar-upload-row">
+            <div id="profileAvatarPreview" class="avatar-preview-circle">A</div>
+            <div class="avatar-upload-actions">
+              <button type="button" id="profileAvatarBtn" class="btn-outline btn-xs">📷 Đổi ảnh đại diện</button>
+              <button type="button" id="profileAvatarClearBtn" class="btn-outline btn-xs" style="display:none;">Xoá ảnh</button>
+              <input type="file" id="profileAvatarInput" accept="image/*" style="display:none;" />
+            </div>
+          </div>
           <div class="form-group">
             <label>Tài khoản</label>
             <input type="text" id="profileUsername" disabled style="background:#f3f4f6;color:#6b7280;" />
@@ -715,6 +792,32 @@
           <button type="submit" class="btn-primary">Lưu thông tin</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Media Lightbox Popup -->
+  <div id="mediaLightboxModal" class="lightbox-backdrop" style="display:none;">
+    <div class="lightbox-topbar">
+      <div class="lightbox-meta">
+        <strong id="lightboxTitle">Hình ảnh</strong>
+        <span id="lightboxSub"></span>
+      </div>
+      <div class="lightbox-actions">
+        <a id="lightboxDownloadBtn" class="lightbox-btn" download target="_blank" title="Tải xuống">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Tải về</span>
+        </a>
+        <button type="button" id="lightboxDeleteBtn" class="lightbox-btn danger" title="Xoá ảnh/video này">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          <span>Xoá</span>
+        </button>
+        <button type="button" id="lightboxCloseBtn" class="lightbox-btn" title="Đóng (Esc)">✕</button>
+      </div>
+    </div>
+    <div id="lightboxStage" class="lightbox-stage">
+      <button type="button" id="lightboxPrevBtn" class="lightbox-nav prev" title="Trước">‹</button>
+      <div id="lightboxContent" class="lightbox-content"></div>
+      <button type="button" id="lightboxNextBtn" class="lightbox-nav next" title="Sau">›</button>
     </div>
   </div>
 

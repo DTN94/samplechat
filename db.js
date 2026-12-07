@@ -22,6 +22,7 @@ db.exec(`
     display_name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'agent',
     permissions TEXT NOT NULL DEFAULT '{}',
+    avatar_url TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -103,16 +104,29 @@ if (!internalMsgCols.includes('file_name')) {
 if (!internalMsgCols.includes('file_size')) {
   db.exec(`ALTER TABLE internal_messages ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0`);
 }
+if (!internalMsgCols.includes('is_recalled')) {
+  db.exec(`ALTER TABLE internal_messages ADD COLUMN is_recalled INTEGER NOT NULL DEFAULT 0`);
+}
 
-// Safe migration for agents.permissions
+// Safe migration for agents.permissions & avatar_url
 const agentCols = db.prepare('PRAGMA table_info(agents)').all().map(c => c.name);
 if (!agentCols.includes('permissions')) {
   db.exec(`ALTER TABLE agents ADD COLUMN permissions TEXT NOT NULL DEFAULT '{}'`);
+}
+if (!agentCols.includes('avatar_url')) {
+  db.exec(`ALTER TABLE agents ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''`);
+}
+
+// Safe migration for internal_rooms.avatar_url
+const roomCols = db.prepare('PRAGMA table_info(internal_rooms)').all().map(c => c.name);
+if (!roomCols.includes('avatar_url')) {
+  db.exec(`ALTER TABLE internal_rooms ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''`);
 }
 
 const DEFAULT_ADMIN_PERMS = {
   manage_inbox: true,
   delete_conversation: true,
+  delete_message: true,
   manage_team: true,
   manage_widget: true,
   manage_accounts: true
@@ -121,6 +135,7 @@ const DEFAULT_ADMIN_PERMS = {
 const DEFAULT_AGENT_PERMS = {
   manage_inbox: true,
   delete_conversation: false,
+  delete_message: false,
   manage_team: true,
   manage_widget: false,
   manage_accounts: false
