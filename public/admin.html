@@ -130,7 +130,7 @@
           <span id="agentDisplay" class="agent-pill">Admin</span>
         </div>
         <div class="conv-search">
-          <input type="text" id="searchInput" placeholder="Tìm tên, email, nội dung..." />
+          <input type="text" id="searchInput" placeholder="Tìm tên, SĐT, nội dung..." />
         </div>
         <div class="conv-filters">
           <button class="filter-btn active" data-status="all">Tất cả</button>
@@ -198,8 +198,8 @@
           <input type="text" id="infoName" />
         </div>
         <div class="info-field">
-          <label>Email</label>
-          <input type="email" id="infoEmail" placeholder="Chưa có email" />
+          <label>Số điện thoại</label>
+          <input type="tel" id="infoEmail" placeholder="Chưa có SĐT" />
         </div>
         <button id="saveVisitorInfoBtn" class="btn-primary full-width">Cập nhật thông tin</button>
         <hr />
@@ -220,9 +220,14 @@
           <input type="text" id="teamSearchInput" placeholder="Tìm nhóm hoặc thành viên..." />
         </div>
         <div class="conv-filters" id="teamSidebarTabs">
-          <button type="button" class="filter-btn active" data-team-view="rooms">💬 Hội thoại</button>
-          <button type="button" class="filter-btn" data-team-view="contacts">👥 Danh bạ (<span
-              id="teamContactsCount">0</span>)</button>
+          <button type="button" class="filter-btn active" data-team-view="rooms">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Hội thoại</span>
+          </button>
+          <button type="button" class="filter-btn" data-team-view="contacts">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Danh bạ (<span id="teamContactsCount">0</span>)</span>
+          </button>
         </div>
         <div id="teamRoomList" class="conv-list"></div>
         <div id="teamMembersList" class="conv-list" style="display:none;"></div>

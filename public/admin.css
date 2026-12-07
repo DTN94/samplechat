@@ -245,22 +245,72 @@ body {
 
 .conv-filters {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   padding: 0 12px 10px;
   border-bottom: 1px solid var(--border);
 }
 .filter-btn {
   flex: 1;
-  padding: 6px;
+  padding: 6px 8px;
   border: none;
-  background: #f3f4f6;
-  color: #4b5563;
-  border-radius: 6px;
+  background: transparent;
+  color: #6b7280;
+  border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background 0.12s, color 0.12s;
 }
-.filter-btn.active { background: var(--primary); color: #fff; }
+.filter-btn:hover {
+  color: #111827;
+  background: #f3f4f6;
+}
+.filter-btn.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+#tabInbox .conv-filters {
+  padding: 0 10px;
+  gap: 2px;
+}
+#tabInbox .filter-btn {
+  border-radius: 0;
+  padding: 9px 4px;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #6b7280;
+  font-size: 12.5px;
+}
+#tabInbox .filter-btn:hover {
+  background: transparent;
+  color: #111827;
+}
+#tabInbox .filter-btn.active {
+  background: transparent;
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+  font-weight: 700;
+}
+
+#teamSidebarTabs {
+  margin: 0 12px 10px;
+  padding: 3px;
+  background: #f1f5f9;
+  border-radius: 9px;
+  border-bottom: none;
+  gap: 3px;
+}
+#teamSidebarTabs .filter-btn.active {
+  background: #ffffff;
+  color: #0068ff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
 
 .conv-list { flex: 1; overflow-y: auto; }
 .conv-item {
