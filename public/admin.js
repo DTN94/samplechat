@@ -1008,7 +1008,7 @@
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.25);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function showToast(conv, msg) {
@@ -1059,7 +1059,7 @@
       agentsList = await api('/api/agents');
       renderTeamMembers();
       renderAccounts();
-    } catch (_) {}
+    } catch (_) { }
   }
 
   async function loadTeamRooms() {
@@ -1073,7 +1073,7 @@
           selectTeamRoom(targetId);
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function avatarContent(avatarUrl, fallback) {
@@ -1105,12 +1105,12 @@
     if (Number.isNaN(ts)) return 'Offline';
     const diffMs = Math.max(0, Date.now() - ts);
     const mins = Math.floor(diffMs / 60000);
-    if (mins < 1) return 'Offline vừa xong';
-    if (mins < 60) return `Offline ${mins} phút trước`;
+    if (mins < 1) return 'Vừa xong';
+    if (mins < 60) return `${mins} phút trước`;
     const hours = Math.floor(mins / 60);
-    if (hours < 24) return `Offline ${hours} giờ trước`;
+    if (hours < 24) return `${hours} giờ trước`;
     const days = Math.floor(hours / 24);
-    return `Offline ${days} ngày trước`;
+    return `${days} ngày trước`;
   }
 
   function getRoomDisplayInfo(room) {
@@ -2000,15 +2000,15 @@
       icon: '😀',
       title: 'Cảm xúc',
       items: [
-        '😀','😃','😄','😁','😆','😅','🤣','😂',
-        '🙂','🙃','😉','😊','😇','🥰','😍','🤩',
-        '😘','😗','😚','😋','😛','😜','🤪','😝',
-        '🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐',
-        '😑','😶','😏','😒','🙄','😬','😔','😪',
-        '😴','😷','🤒','🤕','🤢','🤮','🥵','🥶',
-        '😵','🤯','🤠','🥳','😎','🤓','🧐','😕',
-        '😟','🙁','😮','😯','😲','😳','🥺','😭',
-        '😤','😠','😡','🤬','😈','💀','💩','🤡'
+        '😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂',
+        '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩',
+        '😘', '😗', '😚', '😋', '😛', '😜', '🤪', '😝',
+        '🤑', '🤗', '🤭', '🤫', '🤔', '🤐', '🤨', '😐',
+        '😑', '😶', '😏', '😒', '🙄', '😬', '😔', '😪',
+        '😴', '😷', '🤒', '🤕', '🤢', '🤮', '🥵', '🥶',
+        '😵', '🤯', '🤠', '🥳', '😎', '🤓', '🧐', '😕',
+        '😟', '🙁', '😮', '😯', '😲', '😳', '🥺', '😭',
+        '😤', '😠', '😡', '🤬', '😈', '💀', '💩', '🤡'
       ]
     },
     {
@@ -2016,9 +2016,9 @@
       icon: '👍',
       title: 'Bàn tay & Cử chỉ',
       items: [
-        '👍','👎','👌','✌️','🤞','🤟','🤘','🤙',
-        '👈','👉','👆','👇','☝️','👋','🤚','🖐️',
-        '✋','🖖','👏','🙌','👐','🤲','🤝','🙏'
+        '👍', '👎', '👌', '✌️', '🤞', '🤟', '🤘', '🤙',
+        '👈', '👉', '👆', '👇', '☝️', '👋', '🤚', '🖐️',
+        '✋', '🖖', '👏', '🙌', '👐', '🤲', '🤝', '🙏'
       ]
     },
     {
@@ -2026,9 +2026,9 @@
       icon: '❤️',
       title: 'Trái tim & Biểu tượng',
       items: [
-        '❤️','🧡','💛','💚','💙','💜','🖤','🤍',
-        '💔','❣️','💕','💞','💓','💗','💖','💘',
-        '🔥','✨','⭐','🌟','💯','✅','❌','⚠️'
+        '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍',
+        '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘',
+        '🔥', '✨', '⭐', '🌟', '💯', '✅', '❌', '⚠️'
       ]
     },
     {
@@ -2036,8 +2036,8 @@
       icon: '💼',
       title: 'Công việc & Khác',
       items: [
-        '💬','📞','📱','💻','📎','📄','📌','📅',
-        '⏰','🔔','🚀','🎉','🎊','🏆','☕','🍺'
+        '💬', '📞', '📱', '💻', '📎', '📄', '📌', '📅',
+        '⏰', '🔔', '🚀', '🎉', '🎊', '🏆', '☕', '🍺'
       ]
     }
   ];
@@ -2064,7 +2064,7 @@
         stickersList = list;
         if (pickerActiveTab === 'sticker') buildZaloPicker();
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   let pickerActiveTab = 'emoji';
@@ -2074,33 +2074,33 @@
 
   const STICKER_PACKS = [
     { id: 'recent', icon: '🕒', title: 'Gần đây' },
-    { id: 'meo', icon: '🐱', title: 'Mèo Béo Công Sở', keys: ['meo_hello','meo_ok','meo_haha','meo_huhu','meo_yeu','meo_hoi_cham','meo_co_len','meo_nghi_xiu','meo_cam_on'] },
-    { id: 'shiba', icon: '🐶', title: 'Cún Shiba Vui Nhộn', keys: ['shiba_duyet','shiba_chot_don','shiba_gian','shiba_troi_oi','shiba_buon_ngu','shiba_qua_dinh','shiba_xong_roi','shiba_vo_tay','shiba_hong'] },
-    { id: 'nu', icon: '👩', title: 'Cô Nàng Lầy Lội', keys: ['nu_ua_alo','nu_het_cuu','nu_xiu_ngang','nu_chot_le','nu_qua_met','nu_dinh_noc','nu_xin_loi','nu_hong_hot','nu_ngai_ghe'] },
+    { id: 'meo', icon: '🐱', title: 'Mèo Béo Công Sở', keys: ['meo_hello', 'meo_ok', 'meo_haha', 'meo_huhu', 'meo_yeu', 'meo_hoi_cham', 'meo_co_len', 'meo_nghi_xiu', 'meo_cam_on'] },
+    { id: 'shiba', icon: '🐶', title: 'Cún Shiba Vui Nhộn', keys: ['shiba_duyet', 'shiba_chot_don', 'shiba_gian', 'shiba_troi_oi', 'shiba_buon_ngu', 'shiba_qua_dinh', 'shiba_xong_roi', 'shiba_vo_tay', 'shiba_hong'] },
+    { id: 'nu', icon: '👩', title: 'Cô Nàng Lầy Lội', keys: ['nu_ua_alo', 'nu_het_cuu', 'nu_xiu_ngang', 'nu_chot_le', 'nu_qua_met', 'nu_dinh_noc', 'nu_xin_loi', 'nu_hong_hot', 'nu_ngai_ghe'] },
     { id: 'all', icon: '✨', title: 'Tất cả Sticker' },
     {
       id: 'feel',
       icon: '😀',
       title: 'Cảm xúc & Biểu cảm',
-      keys: ['angry','cry','haha','love','mindblown','rofl','cool','think','pleading','scream','star_eyes','sleepy','yawn','zany','hug','wink','kiss','shush','salute','melt','peek','grin','sweat_smile','smirk','unamused','relieved','sunglasses_cool','nerd','monocle','partying','dizzy','nauseated','sneezing','hot','cold','devil','ghost','alien','robot','poop','blush','yum','halo','money_face','zipper','rolling_eyes','grimace','pensive','astonished','flushed','woozy','cowboy','clown','smile_eyes','joy_tears','innocent','upside_down','heart_face','zany_face','tongue','wink_tongue','squint_tongue','hand_mouth','gasp','hushed','confounded','persevere','disappointed','worried','triumph','rage','cursing','exploding','skull','imp','ogre','alien_monster','jack_o_lantern','santa']
+      keys: ['angry', 'cry', 'haha', 'love', 'mindblown', 'rofl', 'cool', 'think', 'pleading', 'scream', 'star_eyes', 'sleepy', 'yawn', 'zany', 'hug', 'wink', 'kiss', 'shush', 'salute', 'melt', 'peek', 'grin', 'sweat_smile', 'smirk', 'unamused', 'relieved', 'sunglasses_cool', 'nerd', 'monocle', 'partying', 'dizzy', 'nauseated', 'sneezing', 'hot', 'cold', 'devil', 'ghost', 'alien', 'robot', 'poop', 'blush', 'yum', 'halo', 'money_face', 'zipper', 'rolling_eyes', 'grimace', 'pensive', 'astonished', 'flushed', 'woozy', 'cowboy', 'clown', 'smile_eyes', 'joy_tears', 'innocent', 'upside_down', 'heart_face', 'zany_face', 'tongue', 'wink_tongue', 'squint_tongue', 'hand_mouth', 'gasp', 'hushed', 'confounded', 'persevere', 'disappointed', 'worried', 'triumph', 'rage', 'cursing', 'exploding', 'skull', 'imp', 'ogre', 'alien_monster', 'jack_o_lantern', 'santa']
     },
     {
       id: 'animals',
       icon: '🐾',
       title: 'Thú cưng & Thiên nhiên',
-      keys: ['cat_love','cat_joy','joy_cat','dog','panda','frog','rabbit','monkey','unicorn','lion','tiger','pig','chicken','penguin','bee','butterfly','fox','koala','bear','hamster','owl','dolphin','whale','turtle','octopus','cat_kiss','cat_weary','cat_cry','cat_pout','hear_no_evil','speak_no_evil','cow','mouse','hamster_face','wolf','horse','zebra','deer','duck','eagle','bat','shark','crab','lobster','shrimp','snail','ladybug','scorpion','spider','rose','tulip','cherry_blossom','hibiscus','sunflower','four_leaf','maple_leaf','palm_tree','cactus','sun','rainbow','moon','cloud_rain','snowflake','snowman','ocean','volcano','earth']
+      keys: ['cat_love', 'cat_joy', 'joy_cat', 'dog', 'panda', 'frog', 'rabbit', 'monkey', 'unicorn', 'lion', 'tiger', 'pig', 'chicken', 'penguin', 'bee', 'butterfly', 'fox', 'koala', 'bear', 'hamster', 'owl', 'dolphin', 'whale', 'turtle', 'octopus', 'cat_kiss', 'cat_weary', 'cat_cry', 'cat_pout', 'hear_no_evil', 'speak_no_evil', 'cow', 'mouse', 'hamster_face', 'wolf', 'horse', 'zebra', 'deer', 'duck', 'eagle', 'bat', 'shark', 'crab', 'lobster', 'shrimp', 'snail', 'ladybug', 'scorpion', 'spider', 'rose', 'tulip', 'cherry_blossom', 'hibiscus', 'sunflower', 'four_leaf', 'maple_leaf', 'palm_tree', 'cactus', 'sun', 'rainbow', 'moon', 'cloud_rain', 'snowflake', 'snowman', 'ocean', 'volcano', 'earth']
     },
     {
       id: 'hand_heart',
       icon: '👍',
       title: 'Cử chỉ & Trái tim',
-      keys: ['ok','like','clap','pray','fire','heart','100','sparkles','muscle','wave','peace','handshake','raise_hands','sparkles_heart','two_hearts','broken_heart','heart_fire','100_points','fingers_crossed','love_you_hand','call_me','thumbs_down','punch','raised_fist','pointing_up','writing_hand','eyes','brain','100_red','boom','sweat_drops','zzz','speech_balloon']
+      keys: ['ok', 'like', 'clap', 'pray', 'fire', 'heart', '100', 'sparkles', 'muscle', 'wave', 'peace', 'handshake', 'raise_hands', 'sparkles_heart', 'two_hearts', 'broken_heart', 'heart_fire', '100_points', 'fingers_crossed', 'love_you_hand', 'call_me', 'thumbs_down', 'punch', 'raised_fist', 'pointing_up', 'writing_hand', 'eyes', 'brain', '100_red', 'boom', 'sweat_drops', 'zzz', 'speech_balloon']
     },
     {
       id: 'food_fun',
       icon: '🍕',
       title: 'Đồ ăn & Giải trí',
-      keys: ['party','coffee','beer','cake','gift','pizza','burger','boba','watermelon','strawberry','confetti','balloon','donut','icecream','popcorn','soccer','music','medal','apple','banana','grapes','peach','cherries','avocado','fries','hotdog','taco','ramen','sushi','cookie','chocolate','candy','lollipop','wine','cocktail','tropical_drink','champagne','basketball','football','tennis','bowling','dart','video_game','guitar','mic','headphones']
+      keys: ['party', 'coffee', 'beer', 'cake', 'gift', 'pizza', 'burger', 'boba', 'watermelon', 'strawberry', 'confetti', 'balloon', 'donut', 'icecream', 'popcorn', 'soccer', 'music', 'medal', 'apple', 'banana', 'grapes', 'peach', 'cherries', 'avocado', 'fries', 'hotdog', 'taco', 'ramen', 'sushi', 'cookie', 'chocolate', 'candy', 'lollipop', 'wine', 'cocktail', 'tropical_drink', 'champagne', 'basketball', 'football', 'tennis', 'bowling', 'dart', 'video_game', 'guitar', 'mic', 'headphones']
     },
     {
       id: 'other',
@@ -2536,7 +2536,7 @@
   function clearPendingTeamFiles() {
     pendingTeamFiles.forEach(item => {
       if (item.previewUrl) {
-        try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
+        try { URL.revokeObjectURL(item.previewUrl); } catch (_) { }
       }
     });
     pendingTeamFiles = [];
@@ -2581,7 +2581,7 @@
       rmBtn.textContent = '✕';
       rmBtn.onclick = () => {
         if (item.previewUrl) {
-          try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
+          try { URL.revokeObjectURL(item.previewUrl); } catch (_) { }
         }
         pendingTeamFiles.splice(idx, 1);
         renderPendingTeamFiles();
@@ -2634,7 +2634,7 @@
         if (!res.ok) throw new Error(data.error || 'Upload thất bại');
 
         if (entry.previewUrl) {
-          try { URL.revokeObjectURL(entry.previewUrl); } catch (_) {}
+          try { URL.revokeObjectURL(entry.previewUrl); } catch (_) { }
         }
 
         socket.emit('internal:message', {
