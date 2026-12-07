@@ -524,12 +524,21 @@
     });
 
     // Online agents & internal chat events
-    socket.on('agent:online_list', (onlineIds) => {
+    socket.on('agent:online_list', (onlineIds, lastSeenMap) => {
       const set = new Set(onlineIds || []);
-      agentsList = agentsList.map(a => ({ ...a, online: set.has(a.id) }));
+      const seenMap = lastSeenMap && typeof lastSeenMap === 'object' ? lastSeenMap : null;
+      agentsList = agentsList.map(a => ({
+        ...a,
+        online: set.has(a.id),
+        last_seen_at: (seenMap && seenMap[a.id]) ? seenMap[a.id] : (a.last_seen_at || '')
+      }));
       teamRooms = teamRooms.map(r => ({
         ...r,
-        members: (r.members || []).map(m => ({ ...m, online: set.has(m.id) }))
+        members: (r.members || []).map(m => ({
+          ...m,
+          online: set.has(m.id),
+          last_seen_at: (seenMap && seenMap[m.id]) ? seenMap[m.id] : (m.last_seen_at || '')
+        }))
       }));
       renderTeamMembers();
       renderTeamRooms();
@@ -1090,8 +1099,22 @@
     return data.url;
   }
 
+  function formatOfflineDuration(lastSeenAt) {
+    if (!lastSeenAt) return 'Offline';
+    const ts = new Date(lastSeenAt).getTime();
+    if (Number.isNaN(ts)) return 'Offline';
+    const diffMs = Math.max(0, Date.now() - ts);
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return 'Offline vừa xong';
+    if (mins < 60) return `Offline ${mins} phút trước`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `Offline ${hours} giờ trước`;
+    const days = Math.floor(hours / 24);
+    return `Offline ${days} ngày trước`;
+  }
+
   function getRoomDisplayInfo(room) {
-    if (!room) return { name: '', initial: 'A', avatarUrl: '', online: false, sub: '' };
+    if (!room) return { name: '', initial: 'A', avatarUrl: '', online: false, lastSeenAt: '', sub: '' };
     if (room.type === 'group') {
       const names = (room.members || []).map(m => m.display_name).join(', ');
       return {
@@ -1099,6 +1122,7 @@
         initial: '👥',
         avatarUrl: room.avatar_url || '',
         online: (room.members || []).some(m => m.id !== agent.id && m.online),
+        lastSeenAt: '',
         sub: `${(room.members || []).length} thành viên: ${names}`
       };
     }
@@ -1109,6 +1133,7 @@
       initial: name.charAt(0).toUpperCase(),
       avatarUrl: (other && other.avatar_url) || '',
       online: Boolean(other && other.online),
+      lastSeenAt: (other && other.last_seen_at) || '',
       sub: other ? `@${other.username} • ${other.role === 'admin' ? 'Admin' : 'Nhân viên'}` : ''
     };
   }
@@ -1180,7 +1205,7 @@
             <span class="role-badge ${a.role === 'admin' ? 'admin' : 'agent'}">${roleLabel}</span>
           </div>
           <div class="conv-bottom">
-            <span class="conv-preview">@${escapeHtml(a.username)} • ${a.online ? 'Đang online' : 'Offline'}</span>
+            <span class="conv-preview">@${escapeHtml(a.username)} • ${a.online ? 'Đang online' : formatOfflineDuration(a.last_seen_at)}</span>
           </div>
         </div>
       `;
@@ -1274,7 +1299,7 @@
     const info = getRoomDisplayInfo(room);
     teamActiveAvatar.innerHTML = avatarContent(info.avatarUrl, info.initial);
     teamActiveName.textContent = info.name;
-    teamActiveTag.textContent = room.type === 'group' ? 'Nhóm' : (info.online ? 'Online' : 'Offline');
+    teamActiveTag.textContent = room.type === 'group' ? 'Nhóm' : (info.online ? 'Online' : formatOfflineDuration(info.lastSeenAt));
     teamActiveTag.className = `status-tag ${room.type === 'group' || info.online ? 'online' : 'offline'}`;
     teamActiveSub.textContent = info.sub;
     teamReplyInput.placeholder = `Nhập @, tin nhắn tới ${info.name}`;
@@ -1406,7 +1431,29 @@
       tipMediaGrid.style.display = 'grid';
       tipMediaGrid.innerHTML = '';
       const visibleMedia = showAllRoomMedia ? mediaMsgs : mediaMsgs.slice(0, 12);
+      const formatMediaDateGroup = (dateStr) => {
+        const d = new Date(dateStr);
+        if (Number.isNaN(d.getTime())) return 'Khác';
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const itemStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const diffDays = Math.round((todayStart - itemStart) / 86400000);
+        if (diffDays === 0) return 'Hôm nay';
+        if (diffDays === 1) return 'Hôm qua';
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        return `${dd}/${mm}/${d.getFullYear()}`;
+      };
+      let lastDateLabel = '';
       visibleMedia.forEach(m => {
+        const dateLabel = formatMediaDateGroup(m.created_at);
+        if (dateLabel !== lastDateLabel) {
+          lastDateLabel = dateLabel;
+          const dateEl = document.createElement('div');
+          dateEl.className = 'tip-media-date-label';
+          dateEl.textContent = dateLabel;
+          tipMediaGrid.appendChild(dateEl);
+        }
         const canDelete = hasPerm('delete_message');
         const isSelected = selectedMediaIds.has(m.id);
         const wrap = document.createElement('div');
@@ -2963,7 +3010,7 @@
               ${isMe ? '<small style="color:#03a84e;font-weight:600;"> (Bạn)</small>' : ''}
               <span class="role-badge ${a.role === 'admin' ? 'admin' : 'agent'}">${roleLabel}</span>
             </div>
-            <div class="account-meta">@${escapeHtml(a.username)}${a.phone ? ` • 📞 ${escapeHtml(a.phone)}` : ''} • ${a.online ? 'Đang online' : 'Offline'}</div>
+            <div class="account-meta">@${escapeHtml(a.username)}${a.phone ? ` • 📞 ${escapeHtml(a.phone)}` : ''} • ${a.online ? 'Đang online' : formatOfflineDuration(a.last_seen_at)}</div>
             <div class="perm-badges">${permBadgesHtml}</div>
           </div>
         </div>

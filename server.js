@@ -44,6 +44,7 @@ function formatAgentRow(row) {
     phone: row.phone || '',
     role: row.role,
     avatar_url: row.avatar_url || '',
+    last_seen_at: row.last_seen_at || '',
     permissions: parseAgentPermissions(row.role, row.permissions),
     created_at: row.created_at
   };
@@ -72,7 +73,7 @@ function requireAuth(req, res, next) {
   if (!payload) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
-  const agent = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(payload.id);
+  const agent = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, last_seen_at, created_at FROM agents WHERE id = ?').get(payload.id);
   if (!agent) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -99,6 +100,15 @@ function getOnlineAgentIds() {
   return Array.from(onlineAgents.keys());
 }
 
+function getLastSeenMap() {
+  const rows = db.prepare('SELECT id, last_seen_at FROM agents').all();
+  const map = {};
+  for (const r of rows) {
+    if (r.last_seen_at) map[r.id] = r.last_seen_at;
+  }
+  return map;
+}
+
 function getRoomMemberIds(roomId) {
   return db.prepare('SELECT agent_id FROM internal_room_members WHERE room_id = ?')
     .all(Number(roomId))
@@ -108,7 +118,7 @@ function getRoomMemberIds(roomId) {
 function formatInternalRoom(room, forAgentId) {
   if (!room) return null;
   const members = db.prepare(`
-    SELECT a.id, a.username, a.display_name, a.role, a.avatar_url, m.last_read_message_id
+    SELECT a.id, a.username, a.display_name, a.role, a.avatar_url, a.last_seen_at, m.last_read_message_id
     FROM internal_room_members m
     JOIN agents a ON a.id = m.agent_id
     WHERE m.room_id = ?
@@ -119,6 +129,7 @@ function formatInternalRoom(room, forAgentId) {
     display_name: m.display_name,
     role: m.role,
     avatar_url: m.avatar_url || '',
+    last_seen_at: m.last_seen_at || '',
     online: isAgentOnline(m.id)
   }));
 
@@ -194,7 +205,7 @@ app.patch('/api/auth/me', requireAuth, (req, res) => {
   } else {
     db.prepare('UPDATE agents SET display_name = ? WHERE id = ?').run(cleanName, req.agent.id);
   }
-  const updated = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(req.agent.id);
+  const updated = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, last_seen_at, created_at FROM agents WHERE id = ?').get(req.agent.id);
   const formatted = formatAgentRow(updated);
   agentNs.emit('agent:accounts_changed');
   agentNs.to(`agent:${req.agent.id}`).emit('agent:self_updated', formatted);
@@ -304,7 +315,7 @@ app.delete('/api/conversations/:id', requireAuth, requirePermission('delete_conv
 // ---------------- AGENT / ADMIN MANAGEMENT API ----------------
 
 app.get('/api/agents', requireAuth, (req, res) => {
-  const rows = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents ORDER BY id ASC').all();
+  const rows = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, last_seen_at, created_at FROM agents ORDER BY id ASC').all();
   res.json(rows.map(a => ({ ...formatAgentRow(a), online: isAgentOnline(a.id) })));
 });
 
@@ -332,7 +343,7 @@ app.post('/api/agents', requireAuth, requirePermission('manage_accounts'), (req,
     'INSERT INTO agents (username, password_hash, display_name, phone, role, permissions) VALUES (?, ?, ?, ?, ?, ?)'
   ).run(cleanUser, hashPassword(String(password)), cleanName || cleanUser, cleanPhone, cleanRole, JSON.stringify(cleanPerms));
 
-  const created = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(info.lastInsertRowid);
+  const created = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, last_seen_at, created_at FROM agents WHERE id = ?').get(info.lastInsertRowid);
   const formatted = { ...formatAgentRow(created), online: false };
   agentNs.emit('agent:accounts_changed');
   res.status(201).json(formatted);
@@ -383,7 +394,7 @@ app.patch('/api/agents/:id', requireAuth, requirePermission('manage_accounts'), 
   if (typeof avatar_url === 'string') {
     db.prepare('UPDATE agents SET avatar_url = ? WHERE id = ?').run(avatar_url.trim(), id);
   }
-  const updated = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(id);
+  const updated = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, last_seen_at, created_at FROM agents WHERE id = ?').get(id);
   const formatted = { ...formatAgentRow(updated), online: isAgentOnline(updated.id) };
   agentNs.emit('agent:accounts_changed');
   agentNs.to(`agent:${id}`).emit('agent:self_updated', formatted);
@@ -771,7 +782,7 @@ agentNs.use((socket, next) => {
   const token = socket.handshake.auth && socket.handshake.auth.token;
   const payload = verifyToken(token);
   if (!payload) return next(new Error('Unauthorized'));
-  const agent = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(payload.id);
+  const agent = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, last_seen_at, created_at FROM agents WHERE id = ?').get(payload.id);
   if (!agent) return next(new Error('Unauthorized'));
   socket.agent = formatAgentRow(agent);
   next();
@@ -784,15 +795,19 @@ agentNs.on('connection', (socket) => {
     onlineAgents.set(currentAgentId, new Set());
   }
   onlineAgents.get(currentAgentId).add(socket.id);
-  agentNs.emit('agent:online_list', getOnlineAgentIds());
+  db.prepare('UPDATE agents SET last_seen_at = ? WHERE id = ?').run(new Date().toISOString(), currentAgentId);
+  agentNs.emit('agent:online_list', getOnlineAgentIds(), getLastSeenMap());
 
   socket.on('disconnect', () => {
     const set = onlineAgents.get(currentAgentId);
     if (set) {
       set.delete(socket.id);
-      if (set.size === 0) onlineAgents.delete(currentAgentId);
+      if (set.size === 0) {
+        onlineAgents.delete(currentAgentId);
+        db.prepare('UPDATE agents SET last_seen_at = ? WHERE id = ?').run(new Date().toISOString(), currentAgentId);
+      }
     }
-    agentNs.emit('agent:online_list', getOnlineAgentIds());
+    agentNs.emit('agent:online_list', getOnlineAgentIds(), getLastSeenMap());
   });
 
   socket.on('agent:message', ({ conversationId, content }) => {

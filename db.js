@@ -24,6 +24,7 @@ db.exec(`
     role TEXT NOT NULL DEFAULT 'agent',
     permissions TEXT NOT NULL DEFAULT '{}',
     avatar_url TEXT NOT NULL DEFAULT '',
+    last_seen_at TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -119,6 +120,9 @@ if (!agentCols.includes('avatar_url')) {
 }
 if (!agentCols.includes('phone')) {
   db.exec(`ALTER TABLE agents ADD COLUMN phone TEXT NOT NULL DEFAULT ''`);
+}
+if (!agentCols.includes('last_seen_at')) {
+  db.exec(`ALTER TABLE agents ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT ''`);
 }
 
 // Safe migration for internal_rooms.avatar_url

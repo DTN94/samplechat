@@ -1436,6 +1436,7 @@ body {
 }
 #tabTeam #teamSendBtn {
   background: #0068ff;
+  color: #ffffff;
 }
 #tabTeam #teamSendBtn:hover {
   background: #0054d1;
@@ -2050,6 +2051,16 @@ body {
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
 }
+.tip-media-date-label {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+  padding: 8px 2px 2px;
+}
+.tip-media-date-label:first-child {
+  padding-top: 0;
+}
 .tip-media-item {
   position: relative;
   aspect-ratio: 1;
@@ -2345,6 +2356,7 @@ body {
   object-fit: cover;
   border-radius: 50%;
   display: block;
+  background: #ffffff;
 }
 .tip-avatar-box {
   position: relative;
