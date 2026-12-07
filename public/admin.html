@@ -12,15 +12,15 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
-  <title>Admin - Quản lý tin nhắn Real-time</title>
-  <link rel="stylesheet" href="/admin.css" />
+  <title>Admin - Quản lý tin nhắn</title>
+  <link rel="stylesheet" href="/admin.css?v=20261207_2" />
 </head>
 
 <body>
   <!-- Login Screen -->
   <div id="loginScreen" class="login-screen">
     <div class="login-card">
-      <div class="login-logo">💬 SampleChat</div>
+      <div class="login-logo">💬 Chat</div>
       <h2>Đăng nhập Quản trị viên</h2>
       <p class="login-sub">Quản lý tất cả tin nhắn khách hàng theo thời gian thực</p>
       <form id="loginForm">
@@ -134,6 +134,7 @@
         </div>
         <div class="conv-filters">
           <button class="filter-btn active" data-status="all">Tất cả</button>
+          <button class="filter-btn" data-status="unread">Chưa đọc<span id="unreadFilterCount"></span></button>
           <button class="filter-btn" data-status="open">Đang mở</button>
           <button class="filter-btn" data-status="closed">Đã đóng</button>
         </div>
@@ -312,6 +313,8 @@
               <input type="file" id="teamMediaInput" accept="image/*,video/*" multiple style="display:none;" />
               <input type="file" id="teamFileInput" multiple style="display:none;" />
             </div>
+
+            <div id="teamPendingAttachments" class="pending-attachments" style="display:none;"></div>
 
             <div class="zalo-input-row">
               <textarea id="teamReplyInput" rows="1" placeholder="Nhập @, tin nhắn tới..."></textarea>
@@ -641,7 +644,7 @@
             </div>
             <div class="form-actions">
               <button type="submit" class="btn-primary">Lưu cài đặt</button>
-              <span id="settingsSavedMsg" class="saved-msg" style="display:none;">✓ Đã lưu & cập nhật real-time!</span>
+              <span id="settingsSavedMsg" class="saved-msg" style="display:none;">✓ Đã lưu & cập nhật!</span>
             </div>
           </form>
         </div>
@@ -953,6 +956,57 @@
     </div>
   </div>
 
+  <!-- Custom Sticker Maker Modal -->
+  <div id="stickerMakerModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card zalo-modal">
+      <div class="zalo-modal-header">
+        <h3>🎨 Tạo Sticker Độc Đáo</h3>
+        <button type="button" id="closeStickerMakerBtn" class="modal-close" title="Đóng">✕</button>
+      </div>
+      <form id="stickerMakerForm" class="zalo-modal-form">
+        <div style="padding:16px 20px;overflow-y:auto;">
+          <div class="sticker-maker-preview-wrap">
+            <canvas id="stickerMakerCanvas" width="256" height="256"></canvas>
+          </div>
+          <div class="form-group">
+            <label>1. Chọn ảnh từ máy tính *</label>
+            <input type="file" id="smImageInput" accept="image/*" />
+          </div>
+          <div class="form-group">
+            <label>2. Chữ trên Sticker (tuỳ chọn)</label>
+            <input type="text" id="smTextInput" placeholder="vd: CHỐT ĐƠN!, ỦA ALO?, OK LUÔN..." maxlength="28" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Màu chữ</label>
+              <div class="color-row">
+                <input type="color" id="smTextColor" value="#ffffff" />
+                <select id="smTextPos" style="flex:1;">
+                  <option value="bottom">Ở dưới</option>
+                  <option value="top">Ở trên</option>
+                  <option value="center">Ở giữa</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Khung ảnh</label>
+              <select id="smShapeSelect">
+                <option value="circle">Bo tròn</option>
+                <option value="rounded">Bo góc mềm</option>
+                <option value="square">Vuông nguyên</option>
+              </select>
+            </div>
+          </div>
+          <div id="smError" class="error-msg" style="display:none;margin-top:8px;"></div>
+        </div>
+        <div class="zalo-modal-footer">
+          <button type="button" id="cancelStickerMakerBtn" class="btn-outline">Huỷ</button>
+          <button type="submit" id="saveStickerMakerBtn" class="btn-primary">Lưu Sticker</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toastBanner" class="toast-banner" style="display:none;">
     <div class="toast-icon">💬</div>
     <div class="toast-body">
@@ -962,7 +1016,7 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/admin.js"></script>
+  <script src="/admin.js?v=20261207_2"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => { });

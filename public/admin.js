@@ -74,6 +74,8 @@
   const teamFileInput = document.getElementById('teamFileInput');
   const teamMentionBtn = document.getElementById('teamMentionBtn');
   const teamUploadStatus = document.getElementById('teamUploadStatus');
+  const teamPendingAttachments = document.getElementById('teamPendingAttachments');
+  let pendingTeamFiles = [];
   const toggleTeamInfoBtn = document.getElementById('toggleTeamInfoBtn');
   const teamInfoPanel = document.getElementById('teamInfoPanel');
   const closeTeamInfoBtn = document.getElementById('closeTeamInfoBtn');
@@ -363,7 +365,7 @@
     if (typeof saved.teamInfoOpen === 'boolean') {
       teamInfoOpen = saved.teamInfoOpen;
     }
-    if (saved.currentFilter && ['all', 'open', 'closed'].includes(saved.currentFilter)) {
+    if (saved.currentFilter && ['all', 'unread', 'open', 'closed'].includes(saved.currentFilter)) {
       currentFilter = saved.currentFilter;
       document.querySelectorAll('.filter-btn[data-status]').forEach(b => {
         b.classList.toggle('active', b.dataset.status === currentFilter);
@@ -450,9 +452,14 @@
       tabAccounts.style.display = tab === 'accounts' ? 'block' : 'none';
       tabSettings.style.display = tab === 'settings' ? 'block' : 'none';
       saveNavState();
-      if (tab === 'team') {
+      if (tab === 'inbox' && activeConvId && socket) {
+        socket.emit('agent:mark_read', { conversationId: activeConvId });
+      } else if (tab === 'team') {
         loadAgents();
         loadTeamRooms();
+        if (activeTeamRoomId && socket) {
+          socket.emit('internal:mark_read', { roomId: activeTeamRoomId });
+        }
       } else if (tab === 'accounts') {
         loadAgents();
       }
@@ -481,21 +488,25 @@
 
     socket.on('agent:new_message', ({ conversation, message }) => {
       upsertConversation(conversation);
+      const isMobile = window.innerWidth <= 768;
+      const isFocused = document.hasFocus() && !document.hidden;
+      const isViewingInbox = isFocused && currentTab === 'inbox' && activeConvId === conversation.id && (!isMobile || appShell.classList.contains('mobile-chat-open'));
+
       if (activeConvId === conversation.id) {
         if (!activeMessages.some(m => m.id === message.id)) {
           activeMessages.push(message);
           renderMessages();
         }
-        if (message.sender_type === 'visitor') {
+        if (message.sender_type === 'visitor' && isViewingInbox) {
           socket.emit('agent:mark_read', { conversationId: conversation.id });
         }
       }
       if (message.sender_type === 'visitor') {
         playNotifySound();
-        if (activeConvId !== conversation.id || !appShell.classList.contains('mobile-chat-open')) {
+        if (!isViewingInbox) {
           showToast(conversation, message);
         }
-        if (document.hidden) {
+        if (!isFocused) {
           showBrowserNotification(conversation, message);
         }
       }
@@ -585,20 +596,37 @@
 
     socket.on('internal:new_message', ({ room, message }) => {
       upsertTeamRoom(room);
+      const isMobile = window.innerWidth <= 768;
+      const isFocused = document.hasFocus() && !document.hidden;
+      const isViewingTeam = isFocused && currentTab === 'team' && activeTeamRoomId === room.id && (!isMobile || appShell.classList.contains('mobile-team-open'));
+
       if (activeTeamRoomId === room.id) {
         if (!activeTeamMessages.some(m => m.id === message.id)) {
           activeTeamMessages.push(message);
           renderTeamMessages();
         }
-        if (message.sender_id !== agent.id) {
+        if (message.sender_id !== agent.id && isViewingTeam) {
           socket.emit('internal:mark_read', { roomId: room.id });
         }
       }
       if (message.sender_id !== agent.id && !mutedRoomIds.has(room.id)) {
         playNotifySound();
-        const isViewingTeam = tabTeam.style.display !== 'none' && activeTeamRoomId === room.id;
         if (!isViewingTeam) {
           showTeamToast(room, message);
+        }
+        if (!isFocused && 'Notification' in window && Notification.permission === 'granted') {
+          const info = getRoomDisplayInfo(room);
+          const n = new Notification(`👥 ${room.type === 'group' ? info.name : message.sender_name}`, {
+            body: message.content || 'Đã gửi tệp đính kèm',
+            icon: '/icon-192.png',
+            tag: `team-${room.id}`
+          });
+          n.onclick = () => {
+            window.focus();
+            document.querySelector('.nav-btn[data-tab="team"]').click();
+            selectTeamRoom(room.id);
+            n.close();
+          };
         }
       }
     });
@@ -627,7 +655,7 @@
 
   async function loadConversations() {
     const params = new URLSearchParams();
-    if (currentFilter !== 'all') params.set('status', currentFilter);
+    if (currentFilter === 'open' || currentFilter === 'closed') params.set('status', currentFilter);
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
     conversations = await api(`/api/conversations?${params.toString()}`);
     renderConvList();
@@ -650,14 +678,26 @@
     return d.toLocaleDateString([], { day: '2-digit', month: '2-digit' });
   }
 
+  function updateDocumentTitle() {
+    const inboxUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+    const teamUnread = teamRooms.reduce((sum, r) => sum + (r.unread_count || 0), 0);
+    const total = inboxUnread + teamUnread;
+    document.title = total > 0 ? `(${total}) Tin nhắn mới - Chat` : baseTitle;
+  }
+
   function renderConvList() {
     const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
     totalUnreadBadge.textContent = totalUnread > 99 ? '99+' : String(totalUnread);
     totalUnreadBadge.style.display = totalUnread > 0 ? 'flex' : 'none';
-    document.title = totalUnread > 0 ? `(${totalUnread}) Tin nhắn mới - SampleChat` : baseTitle;
+    const unreadFilterCount = document.getElementById('unreadFilterCount');
+    if (unreadFilterCount) {
+      unreadFilterCount.textContent = totalUnread > 0 ? ` (${totalUnread > 99 ? '99+' : totalUnread})` : '';
+    }
+    updateDocumentTitle();
 
     const filtered = conversations.filter(c => {
-      if (currentFilter !== 'all' && c.status !== currentFilter) return false;
+      if (currentFilter === 'unread' && !(c.unread_count > 0)) return false;
+      if ((currentFilter === 'open' || currentFilter === 'closed') && c.status !== currentFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         return (
@@ -677,7 +717,8 @@
     convListEl.innerHTML = '';
     filtered.forEach(conv => {
       const item = document.createElement('div');
-      item.className = `conv-item ${conv.id === activeConvId ? 'active' : ''}`;
+      const hasUnread = (conv.unread_count || 0) > 0;
+      item.className = `conv-item ${conv.id === activeConvId ? 'active' : ''} ${hasUnread ? 'has-unread' : ''}`;
       item.onclick = () => selectConversation(conv.id);
 
       const initial = (conv.visitor_name || 'K').charAt(0).toUpperCase();
@@ -907,15 +948,34 @@
   }
   updateNotifyBtnUI();
 
+  const markActiveInboxRead = () => {
+    if (!socket || !agent || currentTab !== 'inbox' || !activeConvId) return;
+    const conv = conversations.find(c => c.id === activeConvId);
+    if (conv && conv.unread_count > 0) {
+      socket.emit('agent:mark_read', { conversationId: activeConvId });
+    }
+  };
+  const markActiveTeamRead = () => {
+    if (!socket || !agent || currentTab !== 'team' || !activeTeamRoomId) return;
+    const room = teamRooms.find(r => r.id === activeTeamRoomId);
+    if (room && room.unread_count > 0) {
+      socket.emit('internal:mark_read', { roomId: activeTeamRoomId });
+    }
+  };
+  replyInput.addEventListener('focus', markActiveInboxRead);
+  messageListEl.addEventListener('click', markActiveInboxRead);
+  teamReplyInput.addEventListener('focus', markActiveTeamRead);
+  teamMessageList.addEventListener('click', markActiveTeamRead);
+
   notifyToggleBtn.onclick = async () => {
     if (!('Notification' in window)) return;
     const perm = await Notification.requestPermission();
     updateNotifyBtnUI();
     if (perm === 'granted') {
       playNotifySound();
-      new Notification('SampleChat Admin', {
+      new Notification('Chat Admin', {
         body: 'Đã bật thông báo tin nhắn mới!',
-        icon: '/icon.svg'
+        icon: '/icon-192.png'
       });
     }
   };
@@ -959,7 +1019,7 @@
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const n = new Notification(`💬 ${conv.visitor_name}`, {
       body: msg.content,
-      icon: '/icon.svg',
+      icon: '/icon-192.png',
       tag: `conv-${conv.id}`
     });
     n.onclick = () => {
@@ -1127,6 +1187,7 @@
     const totalTeamUnread = teamRooms.reduce((sum, r) => sum + (r.unread_count || 0), 0);
     teamUnreadBadge.textContent = totalTeamUnread > 99 ? '99+' : String(totalTeamUnread);
     teamUnreadBadge.style.display = totalTeamUnread > 0 ? 'flex' : 'none';
+    updateDocumentTitle();
 
     const q = teamSearchQuery.trim().toLowerCase();
     const filtered = teamRooms.filter(r => {
@@ -1151,8 +1212,9 @@
       const info = getRoomDisplayInfo(room);
       const isPinned = pinnedRoomIds.has(room.id);
       const isMuted = mutedRoomIds.has(room.id);
+      const hasUnread = (room.unread_count || 0) > 0;
       const item = document.createElement('div');
-      item.className = `conv-item ${room.id === activeTeamRoomId ? 'active' : ''}`;
+      item.className = `conv-item ${room.id === activeTeamRoomId ? 'active' : ''} ${hasUnread ? 'has-unread' : ''}`;
       item.onclick = () => selectTeamRoom(room.id);
       item.innerHTML = `
         <div class="conv-avatar">
@@ -1189,6 +1251,7 @@
     activeTeamRoomId = roomId;
     mediaSelectMode = false;
     selectedMediaIds.clear();
+    clearPendingTeamFiles();
     saveNavState();
     teamTypingBar.style.display = 'none';
     appShell.classList.add('mobile-team-open');
@@ -1760,15 +1823,23 @@
     if (currentRoom) renderTeamInfoPanel(currentRoom);
   }
 
-  function sendTeamMessage() {
+  async function sendTeamMessage() {
     if (!activeTeamRoomId || !socket) return;
     const text = teamReplyInput.value.trim();
-    if (!text) return;
+    const filesToSend = pendingTeamFiles.slice();
+    if (!text && filesToSend.length === 0) return;
+
     teamReplyInput.value = '';
+    clearPendingTeamFiles();
     hideMentionPopup();
     updateTeamComposerUI();
     socket.emit('internal:typing', { roomId: activeTeamRoomId, isTyping: false });
-    socket.emit('internal:message', { roomId: activeTeamRoomId, content: text, msgType: 'text' });
+
+    if (filesToSend.length > 0) {
+      await uploadAndSendTeamFiles(filesToSend, text);
+    } else if (text) {
+      socket.emit('internal:message', { roomId: activeTeamRoomId, content: text, msgType: 'text' });
+    }
   }
 
   // @Mention autocomplete
@@ -1935,6 +2006,7 @@
     { id: 'recent', icon: '🕒', title: 'Gần đây' },
     { id: 'meo', icon: '🐱', title: 'Mèo Béo Công Sở', keys: ['meo_hello','meo_ok','meo_haha','meo_huhu','meo_yeu','meo_hoi_cham','meo_co_len','meo_nghi_xiu','meo_cam_on'] },
     { id: 'shiba', icon: '🐶', title: 'Cún Shiba Vui Nhộn', keys: ['shiba_duyet','shiba_chot_don','shiba_gian','shiba_troi_oi','shiba_buon_ngu','shiba_qua_dinh','shiba_xong_roi','shiba_vo_tay','shiba_hong'] },
+    { id: 'nu', icon: '👩', title: 'Cô Nàng Lầy Lội', keys: ['nu_ua_alo','nu_het_cuu','nu_xiu_ngang','nu_chot_le','nu_qua_met','nu_dinh_noc','nu_xin_loi','nu_hong_hot','nu_ngai_ghe'] },
     { id: 'all', icon: '✨', title: 'Tất cả Sticker' },
     {
       id: 'feel',
@@ -2082,6 +2154,19 @@
       };
       footerEl.appendChild(addStickerInput);
 
+      const makeBtn = document.createElement('button');
+      makeBtn.type = 'button';
+      makeBtn.className = 'zalo-cat-jump';
+      makeBtn.style.flexShrink = '0';
+      makeBtn.textContent = '🎨';
+      makeBtn.title = 'Tạo Sticker mới từ ảnh + chữ';
+      makeBtn.onclick = (e) => {
+        e.stopPropagation();
+        teamEmojiPopup.style.display = 'none';
+        openStickerMakerModal();
+      };
+      footerEl.appendChild(makeBtn);
+
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'zalo-cat-jump';
@@ -2192,9 +2277,9 @@
   buildZaloPicker();
 
   function updateTeamComposerUI() {
-    const hasText = Boolean(teamReplyInput.value.trim());
-    teamLikeBtn.style.display = hasText ? 'none' : 'flex';
-    teamSendBtn.style.display = hasText ? 'flex' : 'none';
+    const canSend = Boolean(teamReplyInput.value.trim()) || pendingTeamFiles.length > 0;
+    teamLikeBtn.style.display = canSend ? 'none' : 'flex';
+    teamSendBtn.style.display = canSend ? 'flex' : 'none';
     teamReplyInput.style.height = 'auto';
     teamReplyInput.style.height = Math.min(teamReplyInput.scrollHeight, 120) + 'px';
   }
@@ -2213,6 +2298,142 @@
     buildZaloPicker();
     teamEmojiPopup.style.display = 'flex';
   }
+  // Custom Sticker Maker Modal
+  const stickerMakerModal = document.getElementById('stickerMakerModal');
+  const closeStickerMakerBtn = document.getElementById('closeStickerMakerBtn');
+  const cancelStickerMakerBtn = document.getElementById('cancelStickerMakerBtn');
+  const stickerMakerForm = document.getElementById('stickerMakerForm');
+  const stickerMakerCanvas = document.getElementById('stickerMakerCanvas');
+  const smImageInput = document.getElementById('smImageInput');
+  const smTextInput = document.getElementById('smTextInput');
+  const smTextColor = document.getElementById('smTextColor');
+  const smTextPos = document.getElementById('smTextPos');
+  const smShapeSelect = document.getElementById('smShapeSelect');
+  const smError = document.getElementById('smError');
+  let smLoadedImg = null;
+
+  function drawStickerMakerCanvas() {
+    if (!stickerMakerCanvas) return;
+    const ctx = stickerMakerCanvas.getContext('2d');
+    const size = 256;
+    ctx.clearRect(0, 0, size, size);
+
+    ctx.save();
+    const shape = smShapeSelect.value;
+    if (shape === 'circle') {
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+      ctx.clip();
+    } else if (shape === 'rounded') {
+      const r = 36;
+      ctx.beginPath();
+      ctx.roundRect(4, 4, size - 8, size - 8, r);
+      ctx.clip();
+    }
+
+    if (smLoadedImg) {
+      const scale = Math.max(size / smLoadedImg.width, size / smLoadedImg.height);
+      const dw = smLoadedImg.width * scale;
+      const dh = smLoadedImg.height * scale;
+      ctx.drawImage(smLoadedImg, (size - dw) / 2, (size - dh) / 2, dw, dh);
+    } else {
+      ctx.fillStyle = '#e5efff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#0068ff';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Chọn ảnh ở dưới', size / 2, size / 2);
+    }
+    ctx.restore();
+
+    const text = (smTextInput.value || '').trim().toUpperCase();
+    if (text) {
+      ctx.save();
+      const fontSize = text.length > 14 ? 24 : 30;
+      ctx.font = `900 ${fontSize}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#111827';
+      ctx.fillStyle = smTextColor.value || '#ffffff';
+
+      let y = size - 24;
+      if (smTextPos.value === 'top') y = 38;
+      else if (smTextPos.value === 'center') y = size / 2 + fontSize / 3;
+
+      ctx.strokeText(text, size / 2, y, size - 20);
+      ctx.fillText(text, size / 2, y, size - 20);
+      ctx.restore();
+    }
+  }
+
+  function openStickerMakerModal() {
+    smLoadedImg = null;
+    smImageInput.value = '';
+    smTextInput.value = '';
+    smError.style.display = 'none';
+    drawStickerMakerCanvas();
+    stickerMakerModal.style.display = 'flex';
+  }
+
+  if (closeStickerMakerBtn) closeStickerMakerBtn.onclick = () => { stickerMakerModal.style.display = 'none'; };
+  if (cancelStickerMakerBtn) cancelStickerMakerBtn.onclick = () => { stickerMakerModal.style.display = 'none'; };
+  if (smImageInput) {
+    smImageInput.onchange = () => {
+      const file = smImageInput.files && smImageInput.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        smLoadedImg = img;
+        drawStickerMakerCanvas();
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    };
+  }
+  [smTextInput, smTextColor, smTextPos, smShapeSelect].forEach(el => {
+    if (el) el.addEventListener('input', drawStickerMakerCanvas);
+  });
+
+  if (stickerMakerForm) {
+    stickerMakerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      smError.style.display = 'none';
+      if (!smLoadedImg) {
+        smError.textContent = 'Vui lòng chọn một ảnh từ máy tính.';
+        smError.style.display = 'block';
+        return;
+      }
+      stickerMakerCanvas.toBlob(async (blob) => {
+        if (!blob) return;
+        try {
+          const slug = (smTextInput.value || 'custom').trim().replace(/[^a-zA-Z0-9]+/g, '_').slice(0, 20) || 'custom';
+          const res = await fetch('/api/stickers', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'image/png',
+              'x-filename': encodeURIComponent(`${slug}.png`)
+            },
+            body: blob
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || 'Lưu sticker thất bại');
+          }
+          stickerMakerModal.style.display = 'none';
+          stickerActivePack = 'other';
+          await loadStickers();
+          openPicker('sticker', 'align-left');
+        } catch (err) {
+          smError.textContent = err.message;
+          smError.style.display = 'block';
+        }
+      }, 'image/png');
+    });
+  }
+
   teamEmojiBtn.onclick = (e) => { e.stopPropagation(); openPicker('sticker', 'align-left'); };
   teamEmojiBtn2.onclick = (e) => { e.stopPropagation(); openPicker('emoji', 'align-right'); };
 
@@ -2242,12 +2463,93 @@
     }
   });
 
-  // Upload images, videos, files
-  async function uploadAndSendTeamFiles(fileList) {
-    if (!activeTeamRoomId || !socket || !fileList || fileList.length === 0) return;
+  function clearPendingTeamFiles() {
+    pendingTeamFiles.forEach(item => {
+      if (item.previewUrl) {
+        try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
+      }
+    });
+    pendingTeamFiles = [];
+    renderPendingTeamFiles();
+  }
+
+  function renderPendingTeamFiles() {
+    if (!teamPendingAttachments) return;
+    if (pendingTeamFiles.length === 0) {
+      teamPendingAttachments.style.display = 'none';
+      teamPendingAttachments.innerHTML = '';
+      updateTeamComposerUI();
+      return;
+    }
+    teamPendingAttachments.style.display = 'flex';
+    teamPendingAttachments.innerHTML = '';
+
+    pendingTeamFiles.forEach((item, idx) => {
+      const card = document.createElement('div');
+      card.className = 'pending-att-item';
+      const mime = (item.file.type || '').toLowerCase();
+      if (mime.startsWith('image/')) {
+        card.innerHTML = `<img class="pending-att-thumb" src="${item.previewUrl}" alt="${escapeHtml(item.file.name)}" />`;
+      } else if (mime.startsWith('video/')) {
+        card.innerHTML = `<video class="pending-att-thumb" src="${item.previewUrl}" muted></video><span class="pending-att-video-badge">🎬</span>`;
+      } else {
+        card.innerHTML = `
+          <div class="pending-att-file">
+            <span style="font-size:22px;">📄</span>
+            <div style="min-width:0;flex:1;">
+              <div class="pending-att-file-name">${escapeHtml(item.file.name || 'Tệp')}</div>
+              <div class="pending-att-file-size">${formatFileSize(item.file.size)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'pending-att-remove';
+      rmBtn.title = 'Bỏ chọn';
+      rmBtn.textContent = '✕';
+      rmBtn.onclick = () => {
+        if (item.previewUrl) {
+          try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
+        }
+        pendingTeamFiles.splice(idx, 1);
+        renderPendingTeamFiles();
+      };
+      card.appendChild(rmBtn);
+      teamPendingAttachments.appendChild(card);
+    });
+
+    const addMoreBtn = document.createElement('button');
+    addMoreBtn.type = 'button';
+    addMoreBtn.className = 'pending-att-add';
+    addMoreBtn.title = 'Thêm ảnh/tệp khác';
+    addMoreBtn.textContent = '+';
+    addMoreBtn.onclick = () => teamFileInput.click();
+    teamPendingAttachments.appendChild(addMoreBtn);
+
+    updateTeamComposerUI();
+  }
+
+  function queuePendingTeamFiles(fileList) {
+    if (!activeTeamRoomId || !fileList || fileList.length === 0) return;
+    Array.from(fileList).forEach(file => {
+      const mime = (file.type || '').toLowerCase();
+      const previewUrl = (mime.startsWith('image/') || mime.startsWith('video/')) ? URL.createObjectURL(file) : '';
+      pendingTeamFiles.push({ file, previewUrl });
+    });
+    renderPendingTeamFiles();
+    teamReplyInput.focus();
+  }
+
+  // Upload images, videos, files when user clicks Send
+  async function uploadAndSendTeamFiles(items, captionText = '') {
+    if (!activeTeamRoomId || !socket || !items || items.length === 0) return;
     teamUploadStatus.style.display = 'inline';
     try {
-      for (const file of Array.from(fileList)) {
+      for (let i = 0; i < items.length; i++) {
+        const entry = items[i];
+        const file = entry.file || entry;
         const res = await fetch('/api/upload', {
           method: 'POST',
           headers: {
@@ -2261,9 +2563,13 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Upload thất bại');
 
+        if (entry.previewUrl) {
+          try { URL.revokeObjectURL(entry.previewUrl); } catch (_) {}
+        }
+
         socket.emit('internal:message', {
           roomId: activeTeamRoomId,
-          content: '',
+          content: i === 0 ? captionText : '',
           msgType: data.type,
           fileUrl: data.url,
           fileName: data.name,
@@ -2280,15 +2586,15 @@
   teamMediaBtn.onclick = () => teamMediaInput.click();
   teamFileBtn.onclick = () => teamFileInput.click();
   teamMediaInput.onchange = () => {
-    uploadAndSendTeamFiles(teamMediaInput.files);
+    queuePendingTeamFiles(teamMediaInput.files);
     teamMediaInput.value = '';
   };
   teamFileInput.onchange = () => {
-    uploadAndSendTeamFiles(teamFileInput.files);
+    queuePendingTeamFiles(teamFileInput.files);
     teamFileInput.value = '';
   };
 
-  // Support Ctrl+V pasting screenshots/images directly into chat
+  // Support Ctrl+V pasting screenshots/images directly into composer queue
   teamReplyInput.addEventListener('paste', (e) => {
     const items = e.clipboardData && e.clipboardData.items;
     if (!items) return;
@@ -2301,7 +2607,7 @@
     }
     if (files.length > 0) {
       e.preventDefault();
-      uploadAndSendTeamFiles(files);
+      queuePendingTeamFiles(files);
     }
   });
 

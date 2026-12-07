@@ -1,5 +1,5 @@
 {
-  "name": "SampleChat Admin",
+  "name": "Chat Admin",
   "short_name": "Chat Admin",
   "description": "Quản lý tin nhắn khách hàng real-time",
   "start_url": "/admin.html",
