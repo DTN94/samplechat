@@ -121,8 +121,8 @@ body {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #03a84e 0%, #059669 100%);
-  color: #fff;
+  background: #ffffff;
+  color: #03a84e;
   font-size: 17px;
   font-weight: 700;
   display: flex;
@@ -130,8 +130,8 @@ body {
   justify-content: center;
   margin-bottom: 20px;
   overflow: hidden;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 4px 12px rgba(3, 168, 78, 0.35);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   cursor: pointer;
   flex-shrink: 0;
 }
