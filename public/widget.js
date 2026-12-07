@@ -408,7 +408,7 @@
         <div class="sc-info-drawer" id="scInfoDrawer">
           <label>Tên của bạn</label>
           <input type="text" id="scVisitorName" placeholder="Nhập tên..." />
-          <label>Số điện thoại (tuỳ chọn)</label>
+          <label>Số điện thoại</label>
           <input type="tel" id="scVisitorEmail" placeholder="Nhập số điện thoại..." />
           <button class="sc-info-save" id="scSaveInfoBtn">Lưu thông tin</button>
         </div>

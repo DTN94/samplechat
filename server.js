@@ -41,6 +41,7 @@ function formatAgentRow(row) {
     id: row.id,
     username: row.username,
     display_name: row.display_name,
+    phone: row.phone || '',
     role: row.role,
     avatar_url: row.avatar_url || '',
     permissions: parseAgentPermissions(row.role, row.permissions),
@@ -71,7 +72,7 @@ function requireAuth(req, res, next) {
   if (!payload) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
-  const agent = db.prepare('SELECT id, username, display_name, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(payload.id);
+  const agent = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(payload.id);
   if (!agent) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -179,17 +180,21 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 });
 
 app.patch('/api/auth/me', requireAuth, (req, res) => {
-  const { display_name, avatar_url } = req.body || {};
+  const { display_name, phone, avatar_url } = req.body || {};
   const cleanName = typeof display_name === 'string' ? display_name.trim() : '';
   if (!cleanName) {
     return res.status(400).json({ error: 'Vui lòng nhập tên hiển thị.' });
   }
-  if (typeof avatar_url === 'string') {
+  if (typeof avatar_url === 'string' && typeof phone === 'string') {
+    db.prepare('UPDATE agents SET display_name = ?, phone = ?, avatar_url = ? WHERE id = ?').run(cleanName, phone.trim(), avatar_url.trim(), req.agent.id);
+  } else if (typeof avatar_url === 'string') {
     db.prepare('UPDATE agents SET display_name = ?, avatar_url = ? WHERE id = ?').run(cleanName, avatar_url.trim(), req.agent.id);
+  } else if (typeof phone === 'string') {
+    db.prepare('UPDATE agents SET display_name = ?, phone = ? WHERE id = ?').run(cleanName, phone.trim(), req.agent.id);
   } else {
     db.prepare('UPDATE agents SET display_name = ? WHERE id = ?').run(cleanName, req.agent.id);
   }
-  const updated = db.prepare('SELECT id, username, display_name, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(req.agent.id);
+  const updated = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(req.agent.id);
   const formatted = formatAgentRow(updated);
   agentNs.emit('agent:accounts_changed');
   agentNs.to(`agent:${req.agent.id}`).emit('agent:self_updated', formatted);
@@ -299,14 +304,15 @@ app.delete('/api/conversations/:id', requireAuth, requirePermission('delete_conv
 // ---------------- AGENT / ADMIN MANAGEMENT API ----------------
 
 app.get('/api/agents', requireAuth, (req, res) => {
-  const rows = db.prepare('SELECT id, username, display_name, role, permissions, avatar_url, created_at FROM agents ORDER BY id ASC').all();
+  const rows = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents ORDER BY id ASC').all();
   res.json(rows.map(a => ({ ...formatAgentRow(a), online: isAgentOnline(a.id) })));
 });
 
 app.post('/api/agents', requireAuth, requirePermission('manage_accounts'), (req, res) => {
-  const { username, password, display_name, role, permissions } = req.body || {};
+  const { username, password, display_name, phone, role, permissions } = req.body || {};
   const cleanUser = typeof username === 'string' ? username.trim() : '';
   const cleanName = typeof display_name === 'string' ? display_name.trim() : '';
+  const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
   const cleanRole = role === 'agent' ? 'agent' : 'admin';
 
   if (!cleanUser || cleanUser.length < 3 || !/^[a-zA-Z0-9_.-]+$/.test(cleanUser)) {
@@ -323,10 +329,10 @@ app.post('/api/agents', requireAuth, requirePermission('manage_accounts'), (req,
 
   const cleanPerms = parseAgentPermissions(cleanRole, permissions);
   const info = db.prepare(
-    'INSERT INTO agents (username, password_hash, display_name, role, permissions) VALUES (?, ?, ?, ?, ?)'
-  ).run(cleanUser, hashPassword(String(password)), cleanName || cleanUser, cleanRole, JSON.stringify(cleanPerms));
+    'INSERT INTO agents (username, password_hash, display_name, phone, role, permissions) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(cleanUser, hashPassword(String(password)), cleanName || cleanUser, cleanPhone, cleanRole, JSON.stringify(cleanPerms));
 
-  const created = db.prepare('SELECT id, username, display_name, role, permissions, created_at FROM agents WHERE id = ?').get(info.lastInsertRowid);
+  const created = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(info.lastInsertRowid);
   const formatted = { ...formatAgentRow(created), online: false };
   agentNs.emit('agent:accounts_changed');
   res.status(201).json(formatted);
@@ -337,7 +343,7 @@ app.patch('/api/agents/:id', requireAuth, requirePermission('manage_accounts'), 
   const target = db.prepare('SELECT * FROM agents WHERE id = ?').get(id);
   if (!target) return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
 
-  const { username, display_name, role, password, permissions, avatar_url } = req.body || {};
+  const { username, display_name, phone, role, password, permissions, avatar_url } = req.body || {};
   if (typeof username === 'string' && username.trim() && username.trim() !== target.username) {
     const cleanUser = username.trim();
     if (cleanUser.length < 3 || !/^[a-zA-Z0-9_.-]+$/.test(cleanUser)) {
@@ -371,10 +377,13 @@ app.patch('/api/agents/:id', requireAuth, requirePermission('manage_accounts'), 
     db.prepare('UPDATE agents SET password_hash = ? WHERE id = ?').run(hashPassword(password), id);
   }
 
+  if (typeof phone === 'string') {
+    db.prepare('UPDATE agents SET phone = ? WHERE id = ?').run(phone.trim(), id);
+  }
   if (typeof avatar_url === 'string') {
     db.prepare('UPDATE agents SET avatar_url = ? WHERE id = ?').run(avatar_url.trim(), id);
   }
-  const updated = db.prepare('SELECT id, username, display_name, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(id);
+  const updated = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(id);
   const formatted = { ...formatAgentRow(updated), online: isAgentOnline(updated.id) };
   agentNs.emit('agent:accounts_changed');
   agentNs.to(`agent:${id}`).emit('agent:self_updated', formatted);
@@ -762,7 +771,7 @@ agentNs.use((socket, next) => {
   const token = socket.handshake.auth && socket.handshake.auth.token;
   const payload = verifyToken(token);
   if (!payload) return next(new Error('Unauthorized'));
-  const agent = db.prepare('SELECT id, username, display_name, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(payload.id);
+  const agent = db.prepare('SELECT id, username, display_name, phone, role, permissions, avatar_url, created_at FROM agents WHERE id = ?').get(payload.id);
   if (!agent) return next(new Error('Unauthorized'));
   socket.agent = formatAgentRow(agent);
   next();

@@ -104,7 +104,9 @@
   const tipMediaSelCount = document.getElementById('tipMediaSelCount');
   const tipMediaCancelSelBtn = document.getElementById('tipMediaCancelSelBtn');
   const tipMediaGrid = document.getElementById('tipMediaGrid');
+  const tipMediaShowAllBtn = document.getElementById('tipMediaShowAllBtn');
   let mediaSelectMode = false;
+  let showAllRoomMedia = false;
   let selectedMediaIds = new Set();
   const tipFilesCount = document.getElementById('tipFilesCount');
   const tipFilesList = document.getElementById('tipFilesList');
@@ -139,6 +141,7 @@
   const newAccUsername = document.getElementById('newAccUsername');
   const newAccDisplayName = document.getElementById('newAccDisplayName');
   const newAccPassword = document.getElementById('newAccPassword');
+  const newAccPhone = document.getElementById('newAccPhone');
   const newAccRole = document.getElementById('newAccRole');
   const newAccRoleCards = document.getElementById('newAccRoleCards');
   const newAccPermSummary = document.getElementById('newAccPermSummary');
@@ -171,6 +174,7 @@
   const editAccountForm = document.getElementById('editAccountForm');
   const editAccUsername = document.getElementById('editAccUsername');
   const editAccDisplayName = document.getElementById('editAccDisplayName');
+  const editAccPhone = document.getElementById('editAccPhone');
   const editAccPassword = document.getElementById('editAccPassword');
   const editAccAvatarPreview = document.getElementById('editAccAvatarPreview');
   const editAccAvatarBtn = document.getElementById('editAccAvatarBtn');
@@ -188,6 +192,7 @@
   const profileModalForm = document.getElementById('profileModalForm');
   const profileUsername = document.getElementById('profileUsername');
   const profileDisplayName = document.getElementById('profileDisplayName');
+  const profilePhone = document.getElementById('profilePhone');
   const profileCurrentPass = document.getElementById('profileCurrentPass');
   const profileNewPass = document.getElementById('profileNewPass');
   const profileAvatarPreview = document.getElementById('profileAvatarPreview');
@@ -1250,6 +1255,7 @@
   async function selectTeamRoom(roomId) {
     activeTeamRoomId = roomId;
     mediaSelectMode = false;
+    showAllRoomMedia = false;
     selectedMediaIds.clear();
     clearPendingTeamFiles();
     saveNavState();
@@ -1395,10 +1401,12 @@
     if (mediaMsgs.length === 0) {
       tipMediaGrid.style.display = 'block';
       tipMediaGrid.innerHTML = '<div class="tip-empty-note">Chưa có Ảnh/Video nào trong hội thoại</div>';
+      if (tipMediaShowAllBtn) tipMediaShowAllBtn.style.display = 'none';
     } else {
       tipMediaGrid.style.display = 'grid';
       tipMediaGrid.innerHTML = '';
-      mediaMsgs.slice(0, 12).forEach(m => {
+      const visibleMedia = showAllRoomMedia ? mediaMsgs : mediaMsgs.slice(0, 12);
+      visibleMedia.forEach(m => {
         const canDelete = hasPerm('delete_message');
         const isSelected = selectedMediaIds.has(m.id);
         const wrap = document.createElement('div');
@@ -1449,6 +1457,14 @@
         }
         tipMediaGrid.appendChild(wrap);
       });
+      if (tipMediaShowAllBtn) {
+        if (mediaMsgs.length > 12) {
+          tipMediaShowAllBtn.style.display = 'flex';
+          tipMediaShowAllBtn.textContent = showAllRoomMedia ? 'Thu gọn' : `Xem tất cả (${mediaMsgs.length})`;
+        } else {
+          tipMediaShowAllBtn.style.display = 'none';
+        }
+      }
     }
 
     const fileMsgs = activeTeamMessages.filter(m => m.msg_type === 'file' && m.file_url).reverse();
@@ -1629,8 +1645,15 @@
     selectedMediaIds.clear();
     renderTeamInfoPanel(teamRooms.find(r => r.id === activeTeamRoomId));
   };
+  if (tipMediaShowAllBtn) {
+    tipMediaShowAllBtn.onclick = () => {
+      showAllRoomMedia = !showAllRoomMedia;
+      renderTeamInfoPanel(teamRooms.find(r => r.id === activeTeamRoomId));
+    };
+  }
   tipMediaSelectAllBtn.onclick = () => {
-    const deletable = hasPerm('delete_message') ? getRoomMediaItems().slice(0, 12) : [];
+    const items = getRoomMediaItems();
+    const deletable = hasPerm('delete_message') ? (showAllRoomMedia ? items : items.slice(0, 12)) : [];
     if (selectedMediaIds.size === deletable.length) {
       selectedMediaIds.clear();
     } else {
@@ -2900,7 +2923,9 @@
     const filtered = agentsList.filter(a => {
       if (roleFilter !== 'all' && a.role !== roleFilter) return false;
       if (q) {
-        return (a.display_name || '').toLowerCase().includes(q) || (a.username || '').toLowerCase().includes(q);
+        return (a.display_name || '').toLowerCase().includes(q)
+          || (a.username || '').toLowerCase().includes(q)
+          || (a.phone || '').toLowerCase().includes(q);
       }
       return true;
     });
@@ -2938,7 +2963,7 @@
               ${isMe ? '<small style="color:#03a84e;font-weight:600;"> (Bạn)</small>' : ''}
               <span class="role-badge ${a.role === 'admin' ? 'admin' : 'agent'}">${roleLabel}</span>
             </div>
-            <div class="account-meta">@${escapeHtml(a.username)} • ${a.online ? 'Đang online' : 'Offline'}</div>
+            <div class="account-meta">@${escapeHtml(a.username)}${a.phone ? ` • 📞 ${escapeHtml(a.phone)}` : ''} • ${a.online ? 'Đang online' : 'Offline'}</div>
             <div class="perm-badges">${permBadgesHtml}</div>
           </div>
         </div>
@@ -2999,6 +3024,7 @@
     editAccountTitle.textContent = `Sửa tài khoản: @${targetAgent.username}`;
     editAccUsername.value = targetAgent.username || '';
     editAccDisplayName.value = targetAgent.display_name || '';
+    editAccPhone.value = targetAgent.phone || '';
     editAccPassword.value = '';
     editingAccAvatarUrl = targetAgent.avatar_url || '';
     renderAvatarPreview(editAccAvatarPreview, editAccAvatarClearBtn, editingAccAvatarUrl, targetAgent.display_name || targetAgent.username);
@@ -3033,6 +3059,7 @@
       const body = {
         username: editAccUsername.value.trim(),
         display_name: editAccDisplayName.value.trim(),
+        phone: editAccPhone.value.trim(),
         avatar_url: editingAccAvatarUrl
       };
       if (editAccPassword.value) {
@@ -3056,6 +3083,7 @@
     if (!agent) return;
     profileUsername.value = agent.username || '';
     profileDisplayName.value = agent.display_name || '';
+    profilePhone.value = agent.phone || '';
     profileCurrentPass.value = '';
     profileNewPass.value = '';
     editingProfileAvatarUrl = agent.avatar_url || '';
@@ -3093,6 +3121,7 @@
         method: 'PATCH',
         body: JSON.stringify({
           display_name: profileDisplayName.value.trim(),
+          phone: profilePhone.value.trim(),
           avatar_url: editingProfileAvatarUrl
         })
       });
@@ -3129,6 +3158,7 @@
         body: JSON.stringify({
           username: newAccUsername.value.trim(),
           display_name: newAccDisplayName.value.trim(),
+          phone: newAccPhone ? newAccPhone.value.trim() : '',
           password: newAccPassword.value,
           role: newAccRole.value,
           permissions: readPermGrid(newAccPermGrid)
@@ -3136,6 +3166,7 @@
       });
       newAccUsername.value = '';
       newAccDisplayName.value = '';
+      if (newAccPhone) newAccPhone.value = '';
       newAccPassword.value = '';
       syncPermGridByRole(newAccRole.value, newAccPermGrid);
       createAccountOk.style.display = 'inline';

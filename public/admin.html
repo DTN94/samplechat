@@ -440,6 +440,8 @@
                 </div>
               </div>
               <div id="tipMediaGrid" class="tip-media-grid"></div>
+              <button type="button" id="tipMediaShowAllBtn" class="tip-mini-btn"
+                style="display:none;width:100%;margin-top:8px;justify-content:center;"></button>
             </div>
           </div>
 
@@ -488,9 +490,15 @@
                 <input type="text" id="newAccDisplayName" placeholder="vd: Nguyễn Văn A" required />
               </div>
             </div>
-            <div class="form-group">
-              <label>Mật khẩu *</label>
-              <input type="password" id="newAccPassword" placeholder="Tối thiểu 6 ký tự" required minlength="6" />
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>Mật khẩu *</label>
+                <input type="password" id="newAccPassword" placeholder="Tối thiểu 6 ký tự" required minlength="6" />
+              </div>
+              <div class="form-group">
+                <label>Số điện thoại</label>
+                <input type="tel" id="newAccPhone" placeholder="vd: 0912345678" />
+              </div>
             </div>
             <div class="form-group">
               <label>Vai trò tài khoản</label>
@@ -866,6 +874,10 @@
             <label>Tên hiển thị *</label>
             <input type="text" id="editAccDisplayName" required />
           </div>
+          <div class="form-group">
+            <label>Số điện thoại</label>
+            <input type="tel" id="editAccPhone" placeholder="Nhập số điện thoại..." />
+          </div>
           <div class="form-group" style="margin-bottom:0;">
             <label>Mật khẩu mới <small style="color:#6b7280;font-weight:400;">(để trống nếu không đổi)</small></label>
             <input type="password" id="editAccPassword" placeholder="Tối thiểu 6 ký tự" minlength="6" />
@@ -905,6 +917,10 @@
           <div class="form-group">
             <label>Tên hiển thị *</label>
             <input type="text" id="profileDisplayName" required />
+          </div>
+          <div class="form-group">
+            <label>Số điện thoại</label>
+            <input type="tel" id="profilePhone" placeholder="Nhập số điện thoại..." />
           </div>
           <hr style="border:none;border-top:1px solid #e5e7eb;margin:14px 0;" />
           <div class="form-group">
@@ -978,7 +994,7 @@
             <input type="file" id="smImageInput" accept="image/*" />
           </div>
           <div class="form-group">
-            <label>2. Chữ trên Sticker (tuỳ chọn)</label>
+            <label>2. Chữ trên Sticker</label>
             <input type="text" id="smTextInput" placeholder="vd: CHỐT ĐƠN!, ỦA ALO?, OK LUÔN..." maxlength="28" />
           </div>
           <div class="form-row-2">

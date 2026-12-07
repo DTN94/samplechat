@@ -20,6 +20,7 @@ db.exec(`
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     display_name TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT 'agent',
     permissions TEXT NOT NULL DEFAULT '{}',
     avatar_url TEXT NOT NULL DEFAULT '',
@@ -115,6 +116,9 @@ if (!agentCols.includes('permissions')) {
 }
 if (!agentCols.includes('avatar_url')) {
   db.exec(`ALTER TABLE agents ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''`);
+}
+if (!agentCols.includes('phone')) {
+  db.exec(`ALTER TABLE agents ADD COLUMN phone TEXT NOT NULL DEFAULT ''`);
 }
 
 // Safe migration for internal_rooms.avatar_url
